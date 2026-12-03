@@ -201,11 +201,82 @@ input[type=range]{width:160px;accent-color:var(--sun)}
 select{background:#141a2a;color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:8px;font:15px Barlow,system-ui,sans-serif}
 
 @media (max-width:1000px){
+  #menu>section:nth-of-type(3){order:-2}
   #menu{grid-template-columns:minmax(0,1fr);background:rgba(5,7,13,.55)}
   #menu>.panel{max-height:none;overflow:visible}
   #centerCol{height:auto;min-height:300px;order:-1}
   #preview{height:300px}
 }
+
+/* ---- progresso ---- */
+#progCard{background:linear-gradient(160deg,rgba(255,180,60,.13),rgba(94,234,212,.08));border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:14px}
+.lvRow{display:flex;gap:10px;align-items:center}
+.lvBadge{width:54px;height:54px;border-radius:14px;background:linear-gradient(160deg,var(--sun),var(--sun2));color:#1d0f05;display:grid;place-items:center;line-height:1;flex:none;box-shadow:0 4px 14px rgba(255,140,40,.35)}
+.lvBadge small{font-size:9px;font-weight:800;letter-spacing:.1em;margin-top:6px}.lvBadge b{font-family:var(--cond);font-size:26px;margin-top:-8px}
+.lvInfo{flex:1;min-width:0}.lvTop{display:flex;justify-content:space-between;font-size:15px}.lvTop span{color:#fdba74;font-weight:700;font-size:13px}
+.lvBar{height:9px;border-radius:9px;background:rgba(255,255,255,.1);overflow:hidden;margin:5px 0 2px}.lvBar i{display:block;height:100%;background:linear-gradient(90deg,#5eead4,#a3e635);border-radius:9px;transition:width .6s}
+.lvInfo small{opacity:.7;font-size:12px}
+.misHead{display:flex;justify-content:space-between;align-items:center;margin:10px 0 4px}.misHead b{font-size:14px}
+.btn.tiny{min-height:0;padding:5px 10px;font-size:12px;border-radius:9px}
+.mis{padding:5px 0;border-top:1px solid var(--line)}.mis .mt{display:flex;justify-content:space-between;font-size:13px;gap:8px}.mis .mt b{font-size:12px;opacity:.85;white-space:nowrap}
+.mis .mb{height:5px;border-radius:5px;background:rgba(255,255,255,.08);margin-top:4px;overflow:hidden}.mis .mb i{display:block;height:100%;background:#fbbf24}
+.mis small{font-size:11px;opacity:.6}.mis.done{opacity:.55}.mis.done .mb i{background:#4ade80}
+#hudLv{font-weight:800;color:#5eead4;margin-right:8px;font-size:13px}
+#xpFloat{position:absolute;top:96px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:2px;pointer-events:none}
+.xpf{font-weight:800;font-size:14px;color:#a3e635;text-shadow:0 2px 6px rgba(0,0,0,.6);animation:xpf 1.7s ease-out forwards}
+@keyframes xpf{0%{opacity:0;transform:translateY(10px)}15%{opacity:1;transform:none}75%{opacity:1}100%{opacity:0;transform:translateY(-16px)}}
+.pb{position:fixed;left:50%;top:24%;transform:translate(-50%,-10px) scale(.9);z-index:40;pointer-events:none;opacity:0;transition:opacity .3s,transform .35s cubic-bezier(.2,1.6,.4,1);text-align:center;background:rgba(8,12,22,.88);border:2px solid #5eead4;border-radius:18px;padding:14px 26px;min-width:260px;box-shadow:0 14px 40px rgba(0,0,0,.5)}
+.pb.show{opacity:1;transform:translate(-50%,0) scale(1)}
+.pb.lv{border-color:#fbbf24;background:linear-gradient(160deg,rgba(60,35,5,.95),rgba(8,12,22,.95))}.pb.ach{border-color:#c084fc}.pb.hat{border-color:#f43f5e}
+.pbT{font-family:var(--cond);font-weight:800;font-size:30px;letter-spacing:.04em;color:#fde68a}.pb.ach .pbT{color:#e9d5ff}.pb.mis .pbT{color:#86efac}.pb.hat .pbT{color:#fda4af}
+.pbS{font-size:18px;font-weight:700}.pbE{font-size:14px;opacity:.85;margin-top:2px}
+#daily,#achModal{position:fixed;inset:0;z-index:30;display:grid;place-items:center;background:rgba(4,6,12,.65);backdrop-filter:blur(5px)}
+#daily .panel{width:min(520px,94vw);text-align:center}
+#daily .ftag{font-family:var(--cond);font-weight:800;font-size:22px;color:var(--sun);letter-spacing:.12em}
+#dStreak{margin:4px 0 12px;font-weight:600}
+#dDays{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-bottom:14px}
+.dday{border:1px solid var(--line);border-radius:10px;padding:6px 2px;display:flex;flex-direction:column;align-items:center;background:rgba(255,255,255,.04)}
+.dday small{font-size:10px;opacity:.7}.dday b{font-family:var(--cond);font-size:20px}
+.dday.got{opacity:.45}.dday.now{border-color:var(--sun);background:rgba(255,170,50,.18);transform:scale(1.08);box-shadow:0 0 18px rgba(255,170,50,.35)}
+#achModal .panel{width:min(620px,94vw);max-height:86vh;overflow:auto}
+.achHead{display:flex;justify-content:space-between;align-items:center}
+#achStats{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 12px}#achStats span{background:rgba(255,255,255,.07);border-radius:8px;padding:4px 8px;font-size:13px}
+#achList{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.achI{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:8px;opacity:.55}.achI.got{opacity:1;background:rgba(192,132,252,.1);border-color:rgba(192,132,252,.5)}
+.achI .ai{font-size:22px}.achI b{display:block;font-size:14px}.achI small{font-size:12px;opacity:.75}.achI span{margin-left:auto;font-size:12px;color:#fbbf24;font-weight:700}
+#fSum{text-align:left;margin:0 0 14px}
+.sumXp{background:rgba(255,255,255,.05);border-radius:12px;padding:8px 10px}.sumTop{display:flex;justify-content:space-between;font-size:14px}.sumTop span{color:#a3e635;font-weight:700}
+.sumL{margin-top:8px;font-size:14px;display:grid;gap:3px}.sumTip{margin-top:8px;font-size:13px;opacity:.8}
+@media (max-width:600px){#achList{grid-template-columns:1fr}}
+
+/* ---- controles de toque ---- */
+#touchUI{position:fixed;inset:0;z-index:3;touch-action:none;-webkit-user-select:none;user-select:none}
+#touchUI.hidden{display:none}
+body.replaying #touchUI{display:none}
+#tLeft{position:absolute;left:0;top:0;bottom:0;width:42%}
+#tBase{position:absolute;width:120px;height:120px;border-radius:50%;background:rgba(255,255,255,.08);border:2px solid rgba(255,255,255,.25);opacity:0;transition:opacity .15s;pointer-events:none}
+#tBase.on{opacity:1}
+#tKnob{position:absolute;left:35px;top:35px;width:50px;height:50px;border-radius:50%;background:rgba(255,255,255,.45);box-shadow:0 2px 10px rgba(0,0,0,.4)}
+#tBtns{position:absolute;right:12px;bottom:12px;width:min(300px,44vw);height:min(250px,62vh);pointer-events:none}
+.tb{position:absolute;pointer-events:auto;border-radius:50%;border:2px solid rgba(255,255,255,.35);background:rgba(10,16,30,.45);color:#fff;font:800 11px Barlow,system-ui,sans-serif;letter-spacing:.02em;display:grid;place-items:center;padding:0;-webkit-tap-highlight-color:transparent}
+.tb.down{background:rgba(255,200,80,.55);transform:scale(.94)}
+.tb.big{width:96px;height:96px;right:0;bottom:0;font-size:15px;background:rgba(255,150,40,.5);border-color:#ffb547}
+.tb.mid{width:70px;height:70px;right:104px;bottom:4px;font-size:13px;background:rgba(45,212,191,.35);border-color:#5eead4}
+.tb.sm{width:58px;height:58px}
+.tb[data-a=chapa]{right:96px;bottom:84px}.tb[data-a=trivela]{right:20px;bottom:110px}
+.tb[data-a=slide]{right:176px;bottom:70px}.tb[data-a=dribble]{right:170px;bottom:-2px}
+.tb[data-a=jump]{right:42px;bottom:176px}.tb[data-a=sprint]{right:118px;bottom:156px}
+.tb.tog.on{background:rgba(163,230,53,.55);border-color:#a3e635}
+#tTop{position:absolute;top:10px;left:10px;display:flex;gap:6px;flex-wrap:wrap;width:140px}
+.tt{pointer-events:auto;width:40px;height:40px;border-radius:12px;border:1px solid rgba(255,255,255,.3);background:rgba(10,16,30,.55);color:#fff;font:800 15px Barlow,system-ui,sans-serif;padding:0}
+.tt.down{background:rgba(255,200,80,.55)}
+#tRotate{display:none;position:absolute;inset:0;background:#05070d;color:#fff;font:700 20px Barlow,system-ui,sans-serif;place-items:center;text-align:center;padding:20px;z-index:2}
+@media (orientation:portrait){#tRotate{display:grid}}
+body.touchMode #hint{display:none}
+@media (max-height:520px){#centerCol{display:none}#menu{padding:10px;gap:10px}}
+body.touchMode #slots{bottom:auto;top:118px}
+body.touchMode #power{bottom:auto;top:40%}
+body.touchMode #tut{top:56px;z-index:6}
 </style>
 </head>
 <body>
@@ -265,6 +336,13 @@ select{background:#141a2a;color:var(--ink);border:1px solid var(--line);border-r
   </section>
 
   <section class="panel">
+    <div id="progCard">
+      <div class="lvRow"><div class="lvBadge"><small>NÍVEL</small><b id="lvNum">1</b></div>
+        <div class="lvInfo"><div class="lvTop"><b id="lvTitle">Novato</b><span id="lvStreak"></span></div>
+          <div class="lvBar"><i id="lvBar"></i></div><small id="lvXp">0 / 100 XP</small></div></div>
+      <div class="misHead"><b>Missões de hoje</b><button class="btn tiny" id="bAch">Conquistas</button></div>
+      <div id="misList"></div>
+    </div>
     <h2 style="font-size:26px;margin-bottom:10px">Escolha o campo</h2>
     <div class="maps" id="maps"></div>
     <div class="field" style="margin-top:14px"><label>Partida</label><div class="row" id="chRule"></div></div>
@@ -315,7 +393,8 @@ select{background:#141a2a;color:var(--ink);border:1px solid var(--line);border-r
   <div id="useTip"></div>
   <div id="possess" class="hidden">Bola no pé</div>
   <div id="gkPanel" class="hidden"></div>
-  <div id="hudCoins"><span class="coin"></span><span class="coins">0</span></div>
+  <div id="hudCoins"><span id="hudLv">Nv 1</span><span class="coin"></span><span class="coins">0</span></div>
+  <div id="xpFloat"></div>
   <div id="celebBar" class="hidden"></div>
   <div id="slots" class="hidden"><button class="slot" id="slot0" data-i="0"><b>1</b><i></i><span>vazio</span></button><button class="slot" id="slot1" data-i="1"><b>2</b><i></i><span>vazio</span></button></div>
   <div id="toast"></div>
@@ -323,6 +402,18 @@ select{background:#141a2a;color:var(--ink);border:1px solid var(--line);border-r
 </div>
 
 <!-- LOJA -->
+<div id="pBanner" class="pb"></div>
+<div id="daily" class="hidden"><div class="panel">
+  <div class="ftag">PRÊMIO DO DIA</div>
+  <div id="dStreak"></div>
+  <div id="dDays"></div>
+  <button class="btn main" id="bDaily" style="width:100%">Pegar prêmio</button>
+</div></div>
+<div id="achModal" class="hidden"><div class="panel">
+  <div class="achHead"><h2>Conquistas</h2><button class="btn" id="bAchClose">Fechar</button></div>
+  <div id="achStats"></div>
+  <div id="achList"></div>
+</div></div>
 <div id="shop" class="hidden">
   <div class="panel">
     <div class="shophead"><h2>Loja</h2><div class="wallet"><span class="coin"></span><span class="coins">0</span> moedas</div><button class="btn" id="bShopClose">Fechar</button></div>
@@ -339,6 +430,7 @@ select{background:#141a2a;color:var(--ink);border:1px solid var(--line);border-r
     <div class="ftag">FIM DE JOGO</div>
     <div id="fScore"></div>
     <div id="fMsg"></div>
+    <div id="fSum"></div>
     <div class="fbtns"><button class="btn main" id="bAgain">Revanche</button><button class="btn" id="bMenu">Menu</button></div>
   </div>
 </div>
@@ -475,7 +567,7 @@ FC.CLUB_KITS = [
 FC.BODY_STYLES = [{ id: 'real', label: 'Realista' }, { id: 'bloco', label: 'Bloco' }];
 
 /* configurações de vídeo (salvas) */
-FC.settings = Object.assign({ quality: 'alta', fps: false }, (() => { try { return JSON.parse(localStorage.getItem('fc_video') || '{}'); } catch (e) { return {}; } })());
+FC.settings = Object.assign({ quality: (('ontouchstart' in window) && matchMedia('(pointer: coarse)').matches) ? 'media' : 'alta', fps: false }, (() => { try { return JSON.parse(localStorage.getItem('fc_video') || '{}'); } catch (e) { return {}; } })());
 FC.saveSettings = () => { try { localStorage.setItem('fc_video', JSON.stringify(FC.settings)); } catch (e) { } };
 
 FC.util = {
@@ -675,6 +767,18 @@ FC.Audio = (() => {
   // torcida: "uhhh" em chute na trave / grande defesa
   function uh(mapId) { if (!ctx) return; const p = mapId === 'arena' ? 0.35 : 0.14; burst('bandpass', 420, p, 0.15, 1.3, ambBus, 1.2); burst('bandpass', 700, p * 0.6, 0.2, 1.0, ambBus, 1.4); }
   function ui() { tone(660, 'sine', 0.06, 0.003, 0.08); }
+  // fanfarras curtas (arpejos) para nível, missão e conquista
+  function arp(notes, step, type, peak) {
+    if (!ctx) return;
+    notes.forEach((f, i) => setTimeout(() => tone(f, type || 'triangle', peak || 0.11, 0.005, 0.22), i * step));
+  }
+  function fanfare(kind) {
+    if (kind === 'lv') arp([523, 659, 784, 1047, 1319], 85, 'square', 0.06);
+    else if (kind === 'ach') arp([784, 988, 1175, 1568], 90, 'triangle', 0.12);
+    else if (kind === 'hat') arp([392, 523, 659, 784, 1047], 70, 'sawtooth', 0.05);
+    else arp([659, 880, 1175], 90, 'triangle', 0.1);
+  }
+  function levelUp() {}
 
   function setVolume(k, v) {
     vol[k] = v; FC.util.store.set('fc_vol', vol);
@@ -684,7 +788,7 @@ FC.Audio = (() => {
   }
   // pausa todo o som (jogo em segundo plano)
   function suspend(on) { if (!ctx) return; try { on ? ctx.suspend() : ctx.resume(); } catch (e) { } }
-  return { setVolume, suspend, vol, init, uh, zap, launch, boom, shot, hook, whoosh, pickup, drop, slip, jet, setAmbient, setMusic, isMusic: () => musicOn, kick, touch, bounce, post, net, wall, whistle, goal, ui };
+  return { fanfare, levelUp, setVolume, suspend, vol, init, uh, zap, launch, boom, shot, hook, whoosh, pickup, drop, slip, jet, setAmbient, setMusic, isMusic: () => musicOn, kick, touch, bounce, post, net, wall, whistle, goal, ui };
 })();
 
 </script>
@@ -2359,6 +2463,7 @@ FC.Input = (() => {
       a.item3 = a.item3 || b(3);             // Y / Triângulo (comemoração 3)
       if (Math.abs(rx) + Math.abs(ry) + Math.abs(lx) + Math.abs(ly) > 0) a.pad = true;
     }
+    if (FC.Touch && enabled) FC.Touch.apply(a, dt, settings.sens);
     // bordas (apertou neste quadro)
     a.pressed = {};
     for (const n of ['jump', 'slide', 'dribble', 'cam', 'reset', 'music', 'pause', 'shoot', 'pass', 'item1', 'item2', 'item3', 'chapa', 'trivela', 'enter']) {
@@ -2723,7 +2828,7 @@ FC.Player = (() => {
       if (this.onSteal) this.onSteal(ball);
       if (sp < 30) {
         this.gkHold = true; this.gkHoldT = 6; this.hasBall = false; this.diveT = 0; this.cancelCharge();
-        FC.Audio.touch(); FC.UI.mini('Defesa! Clique esq. = chutão · clique dir. = reposição com a mão', 2200);
+        FC.Audio.touch(); FC.UI.mini('Defesa! Clique esq. = chutão · clique dir. = reposição com a mão', 2200); if (FC.Progress && sp > 6) FC.Progress.ev('save');
         FC.Input.rumble(0.4, 120);
       } else {
         const out = new V3().copy(f).multiplyScalar(-(2 + sp * 0.1)).add(new V3(0, 2 + sp * 0.1, 0)).addScaledVector(r, (Math.random() < 0.5 ? -1 : 1) * (3 + sp * 0.2));
@@ -2819,6 +2924,7 @@ FC.Player = (() => {
       this.lastHitAt = this.time;
       if (soft) FC.Audio.touch(); else FC.Audio.kick(power);
       if (!soft) FC.Input.rumble(0.25 + power * 0.6, 90 + power * 90);
+      if (!soft && power > 0.55 && FC.juice) FC.juice('shot', power);
       if (this.onHit) this.onHit(ball);
     }
 
@@ -3549,7 +3655,7 @@ FC.Bots = (() => {
         this.vel.x = this.slideDir.x * (2 + 8 * k); this.vel.z = this.slideDir.z * (2 + 8 * k);
         if (!this.slideWon && Math.hypot(bp.x - this.pos.x, bp.z - this.pos.z) < 1.3 && bp.y < 0.8) {
           this.slideWon = true;
-          if (me.hasBall) { me.hasBall = false; me.touchCD = 1.0; me.stunT = Math.max(me.stunT || 0, 0.6); me.cancelCharge(); FC.UI.mini(`${this.name} te deu um carrinho`, 1400); FC.Input.rumble(0.6, 200); }
+          if (me.hasBall) { me.hasBall = false; me.touchCD = 1.0; me.stunT = Math.max(me.stunT || 0, 0.6); me.cancelCharge(); FC.UI.mini(`${this.name} te deu um carrinho`, 1400); FC.Input.rumble(0.6, 200); if (FC.juice) FC.juice('hit'); }
           ball.hit(this.slideDir.clone().multiplyScalar(3).setY(0.3), new V3(), 'bot'); FC.Audio.touch();
         }
         if (this.slideT <= 0 && this.slideWon && Math.hypot(bp.x - this.pos.x, bp.z - this.pos.z) < 2.6) { this.hasBall = true; this.cd = 0; }
@@ -3995,8 +4101,19 @@ FC.Shop = (() => {
   const save = () => store.set('fc_econ', st);
   const owns = (cat, id) => CAT[cat].find(i => i.id === id && i.price === 0) || st.owned[cat + ':' + id];
 
+  const addListeners = [];
+  // dá um item de presente (nível, baú). Retorna true se era novo.
+  function grant(cat, id) {
+    if (!CAT[cat] || !CAT[cat].find(i => i.id === id) || owns(cat, id)) return false;
+    st.owned[cat + ':' + id] = true; save(); renderCoins(); return true;
+  }
+  const itemName = (cat, id) => ((CAT[cat] || []).find(i => i.id === id) || {}).name || id;
+  function randomLocked() {
+    const all = []; for (const cat in CAT) for (const it of CAT[cat]) if (!owns(cat, it.id)) all.push({ cat, id: it.id });
+    return all.length ? all[Math.floor(Math.random() * all.length)] : null;
+  }
   function add(n, why) {
-    st.coins += n; save(); renderCoins();
+    st.coins += n; save(); renderCoins(); addListeners.forEach(f => f(n, why));
     FC.UI.mini(`+${n} moedas (${why})`, 1800); if (FC.Audio.pickup) FC.Audio.pickup();
   }
 
@@ -4193,7 +4310,7 @@ FC.Shop = (() => {
   }
 
   return {
-    init, open, add, profile, applyBall, updateTrail, goalFx, updateFx, renderCoins,
+    init, open, add, grant, itemName, randomLocked, onAdd: f => addListeners.push(f), profile, applyBall, updateTrail, goalFx, updateFx, renderCoins,
     celebs: () => st.cel.map(id => id && CELEBS.find(c => c.id === id)),
     celebName: id => (CELEBS.find(c => c.id === id) || {}).name,
     get fx() { return st.fx || 'confete'; }, get coins() { return st.coins; },
@@ -4344,6 +4461,23 @@ FC.Tutorial = (() => {
     { t: 'Agora, faça um gol!', key: 'Leve a bola até o gol da direita e marque. Depois do gol, aperte <kbd>1</kbd>, <kbd>2</kbd> ou <kbd>3</kbd> para comemorar!', pad: 'Leve a bola até o gol da direita e marque. Depois do gol, comemore com o <kbd>D-pad</kbd>!', ball: 'shot', check: (g) => g.score[0] > 0 }
   ];
 
+  // textos para celular (mesma ordem dos passos)
+  const TOUCH = [
+    'Vamos aprender o básico em uns 2 minutos. <b>Toque neste cartão</b> para começar.',
+    'Coloque o dedo no <b>lado esquerdo</b> da tela e arraste para andar.',
+    '<b>Arraste o dedo no lado direito</b> da tela para olhar em volta. Dá uma volta inteira!',
+    'Empurre o analógico <b>até o fim</b> (ou ligue <kbd>CORRER</kbd>) para correr.',
+    'Vá até a bola e encoste nela: ela gruda no seu pé. Conduza um pouco.',
+    '<b>Segure</b> <kbd>CHUTE</kbd> para encher a barra de força e <b>solte</b> para chutar. Os pontinhos mostram para onde a bola vai.',
+    '<kbd>PASSE</kbd> faz o passe (segure para mais força). Olhando para cima, vira lançamento.',
+    'Segure <kbd>CHUTE</kbd> e, segurando, toque em <kbd>CHAPÉU</kbd> (curva para a esquerda) ou <kbd>TRIVELA</kbd> (para a direita).',
+    'Com a bola no pé, toque em <kbd>CHAPÉU</kbd>: a bola sobe. Agora toque em <kbd>CHUTE</kbd> para o voleio!',
+    'Correndo, toque em <kbd>CARRINHO</kbd>. Ele toma a bola de quem estiver com ela.',
+    '<kbd>DRIBLE</kbd> segurando deixa a bola colada; um toque faz um drible rápido. <kbd>PULO</kbd> pula e cabeceia. Pule!',
+    'Entrando na <b>sua área</b> sem goleiro no time, você vira goleiro: os botões viram <kbd>◀ PULO</kbd>, <kbd>PULO ▶</kbd>, <kbd>CHUTÃO</kbd> e <kbd>REPOR</kbd>. Toque no cartão.',
+    'No modo Caos tem caixas <b>?</b> no campo. Pegue uma, toque em <kbd>1</kbd> ou <kbd>2</kbd> lá em cima e depois em <kbd>CHUTE</kbd> para usar. Toque no cartão.',
+    'Leve a bola até o gol da direita e marque. Depois do gol, toque em <kbd>1</kbd>, <kbd>2</kbd> ou <kbd>3</kbd> para comemorar!'
+  ];
   function start(game, finish) {
     G = game; active = true; step = 0; acc = {}; waitT = 0; onFinish = finish;
     $('tut').classList.remove('hidden'); render();
@@ -4354,9 +4488,10 @@ FC.Tutorial = (() => {
     const s = STEPS[step], pad = FC.Input.hasPad();
     $('tutStep').textContent = `Passo ${step + 1} de ${STEPS.length}`;
     $('tutTitle').textContent = s.t;
-    $('tutText').innerHTML = pad ? s.pad : s.key;   // textos fixos do próprio jogo
+    const touch = FC.Touch && FC.Touch.active && !pad;
+    $('tutText').innerHTML = touch ? (TOUCH[step] || s.pad) : pad ? s.pad : s.key;   // textos fixos do próprio jogo
     $('tutBar').style.width = (step / STEPS.length * 100) + '%';
-    $('tutSkip').textContent = s.info ? (pad ? 'A = continuar' : 'Enter = continuar') : (pad ? 'Start = sair · Y = pular passo' : 'Enter = pular passo · Esc = sair');
+    $('tutSkip').textContent = touch ? (s.info ? 'Toque no cartão para continuar' : 'Toque no cartão para pular · ❚❚ = sair') : s.info ? (pad ? 'A = continuar' : 'Enter = continuar') : (pad ? 'Start = sair · Y = pular passo' : 'Enter = pular passo · Esc = sair');
     $('tut').classList.remove('done'); void $('tut').offsetWidth; $('tut').classList.add('pop');
     placeBall(s.ball);
   }
@@ -4407,6 +4542,438 @@ FC.Tutorial = (() => {
   }
 
   return { intro, start, stop, update, firstTime, get active() { return active; } };
+})();
+
+</script>
+<script>
+/* ---- js/progress.js ---- */
+/* =========================================================
+   FUT CHILL — progress.js
+   Progresso do jogador: nível e XP, missões do dia, sequência
+   de dias jogando (prêmio diário), conquistas e o resumo de
+   cada partida. Tudo fica salvo no navegador.
+   ========================================================= */
+FC.Progress = (() => {
+  const { store, esc } = FC.util;
+  const $ = id => document.getElementById(id);
+
+  /* ---------------- XP e níveis ---------------- */
+  const XP = { goal: 40, assist: 20, win: 90, draw: 40, loss: 20, volley: 25, curve: 15, bomba: 15, tackle: 4, save: 10, hattrick: 60 };
+  const need = lv => 100 + (lv - 1) * 55;              // XP para passar do nível lv
+  // prêmios especiais por nível (se já tiver o item, vira moedas)
+  const LEVEL_GIFTS = {
+    2: { cat: 'cel', id: 'orelha' }, 4: { cat: 'ball', id: 'praia' }, 6: { cat: 'cel', id: 'danca' },
+    8: { cat: 'shirt', id: 'camuflada' }, 10: { cat: 'fx', id: 'fogos' }, 12: { cat: 'ball', id: 'dourada' },
+    14: { cat: 'cel', id: 'giro' }, 16: { cat: 'shirt', id: 'neon' }, 18: { cat: 'fx', id: 'raio' },
+    20: { cat: 'ball', id: 'galaxia' }, 25: { cat: 'shirt', id: 'dourada' }
+  };
+  const TITLES = [[1, 'Novato'], [3, 'Boleiro'], [5, 'Promessa'], [8, 'Titular'], [11, 'Craque'], [15, 'Camisa 10'], [20, 'Lenda da Várzea'], [30, 'Bola de Ouro']];
+  const titleOf = lv => TITLES.filter(t => lv >= t[0]).pop()[1];
+
+  /* ---------------- missões do dia ---------------- */
+  const MISSIONS = {
+    goals3:  { txt: 'Faça 3 gols', n: 3, r: 60 },
+    goals6:  { txt: 'Faça 6 gols', n: 6, r: 110 },
+    win1:    { txt: 'Vença 1 partida', n: 1, r: 80 },
+    win3:    { txt: 'Vença 3 partidas', n: 3, r: 150 },
+    play3:   { txt: 'Jogue 3 partidas', n: 3, r: 60 },
+    volley1: { txt: 'Faça um gol de voleio', n: 1, r: 90 },
+    curve1:  { txt: 'Faça um gol de curva', n: 1, r: 80 },
+    bomba1:  { txt: 'Faça um gol "BOMBA" (chute forte)', n: 1, r: 80 },
+    assist2: { txt: 'Dê 2 assistências', n: 2, r: 70 },
+    tackle5: { txt: 'Roube a bola 5 vezes', n: 5, r: 60 },
+    caos2:   { txt: 'Jogue 2 partidas no modo Caos', n: 2, r: 70 },
+    hard1:   { txt: 'Vença o bot no nível difícil', n: 1, r: 150 },
+    online1: { txt: 'Jogue 1 partida online com amigos', n: 1, r: 90 },
+    save3:   { txt: 'Faça 3 defesas como goleiro', n: 3, r: 70 },
+    clean1:  { txt: 'Vença sem levar gol', n: 1, r: 100 }
+  };
+  const STREAK = [30, 45, 60, 80, 100, 130, 250];       // prêmio de cada dia seguido (o 7º é o baú grande)
+
+  /* ---------------- conquistas ---------------- */
+  const ACH = [
+    { id: 'g1',    t: 'Primeiro gol',        d: 'Faça seu primeiro gol',            r: 50,  ok: s => s.goals >= 1 },
+    { id: 'g10',   t: 'Artilheiro',          d: 'Faça 10 gols',                     r: 100, ok: s => s.goals >= 10 },
+    { id: 'g50',   t: 'Matador',             d: 'Faça 50 gols',                     r: 250, ok: s => s.goals >= 50 },
+    { id: 'g150',  t: 'Rei do gol',          d: 'Faça 150 gols',                    r: 600, ok: s => s.goals >= 150 },
+    { id: 'w1',    t: 'Primeira vitória',    d: 'Vença uma partida',                r: 60,  ok: s => s.wins >= 1 },
+    { id: 'w10',   t: 'Vencedor',            d: 'Vença 10 partidas',                r: 200, ok: s => s.wins >= 10 },
+    { id: 'w30',   t: 'Imparável',           d: 'Vença 30 partidas',                r: 500, ok: s => s.wins >= 30 },
+    { id: 'vol',   t: 'Voleio perfeito',     d: 'Faça um gol de voleio',            r: 80,  ok: s => s.volleys >= 1 },
+    { id: 'vol10', t: 'Mestre do voleio',    d: 'Faça 10 gols de voleio',           r: 300, ok: s => s.volleys >= 10 },
+    { id: 'cur',   t: 'Folha seca',          d: 'Faça um gol de curva',             r: 80,  ok: s => s.curves >= 1 },
+    { id: 'hat',   t: 'Hat-trick',           d: '3 gols seus na mesma partida',     r: 150, ok: s => s.hattricks >= 1 },
+    { id: 'ast10', t: 'Garçom',              d: 'Dê 10 assistências',               r: 150, ok: s => s.assists >= 10 },
+    { id: 'hard',  t: 'Derrubou o chefão',   d: 'Vença o bot no difícil',           r: 200, ok: s => s.hardWins >= 1 },
+    { id: 'clean', t: 'Muralha',             d: 'Vença sem levar gol',              r: 100, ok: s => s.cleanWins >= 1 },
+    { id: 'turn',  t: 'Virada!',             d: 'Vença uma partida depois de estar perdendo', r: 150, ok: s => s.comebacks >= 1 },
+    { id: 'str7',  t: 'Viciado em bola',     d: 'Jogue 7 dias seguidos',            r: 300, ok: (s, p) => p.daily.streak >= 7 },
+    { id: 'lv10',  t: 'Nível 10',            d: 'Chegue ao nível 10',               r: 200, ok: (s, p) => p.level >= 10 },
+    { id: 'lv20',  t: 'Nível 20',            d: 'Chegue ao nível 20',               r: 500, ok: (s, p) => p.level >= 20 },
+    { id: 'tk25',  t: 'Carrinho certeiro',   d: 'Roube a bola 25 vezes',            r: 120, ok: s => s.tackles >= 25 },
+    { id: 'm20',   t: 'Tarefeiro',           d: 'Complete 20 missões do dia',       r: 250, ok: s => s.missions >= 20 }
+  ];
+
+  /* ---------------- estado ---------------- */
+  const STATS0 = { goals: 0, assists: 0, wins: 0, draws: 0, losses: 0, matches: 0, volleys: 0, curves: 0, bombas: 0, tackles: 0, saves: 0, hattricks: 0, hardWins: 0, cleanWins: 0, comebacks: 0, missions: 0 };
+  let p = store.get('fc_prog', null);
+  if (!p || typeof p !== 'object') p = {};
+  p = Object.assign({ xp: 0, level: 1, stats: {}, ach: {}, daily: {} }, p);
+  p.stats = Object.assign({}, STATS0, p.stats);
+  p.daily = Object.assign({ date: '', missions: [], streak: 0, last: '', claimed: '' }, p.daily);
+  const save = () => store.set('fc_prog', p);
+
+  const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  const dayDiff = (a, b) => Math.round((new Date(b + 'T12:00') - new Date(a + 'T12:00')) / 864e5);
+
+  // escolhe 3 missões novas por dia (sorteio estável pela data)
+  function rollDaily() {
+    const t = today();
+    if (p.daily.date === t && p.daily.missions.length) return;
+    let seed = 0; for (const ch of t) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
+    const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
+    const ids = Object.keys(MISSIONS), pick = [];
+    // sempre uma fácil de gol ou de jogar + duas sorteadas
+    pick.push(rnd() < 0.5 ? 'goals3' : 'play3');
+    while (pick.length < 3) { const id = ids[Math.floor(rnd() * ids.length)]; if (!pick.includes(id) && !(pick[0] === 'goals3' && id === 'goals6')) pick.push(id); }
+    p.daily.date = t; p.daily.missions = pick.map(id => ({ id, prog: 0, done: false }));
+    save();
+  }
+
+  /* ---------------- sessão (o que aconteceu nesta partida) ---------------- */
+  let sess = null;
+  function newSession(info) {
+    sess = Object.assign({ xp: 0, coins: 0, goals: 0, assists: 0, missions: [], levels: [], ach: [], lvStart: p.level, xpStart: p.xp, wasBehind: false }, info || {});
+  }
+  newSession();
+
+  /* ---------------- ganhos ---------------- */
+  let onCoins = null;
+  function coins(n, why) { if (FC.Shop && FC.Shop.add) FC.Shop.add(n, why); }
+  function gainXP(n, why) {
+    if (!n) return;
+    p.xp += n; sess.xp += n;
+    float(`+${n} XP`, why);
+    while (p.xp >= need(p.level)) {
+      p.xp -= need(p.level); p.level++;
+      sess.levels.push(p.level);
+      levelUp(p.level);
+    }
+    save(); renderCard(); checkAch();
+  }
+  function levelUp(lv) {
+    const gift = LEVEL_GIFTS[lv];
+    let giftTxt = '';
+    if (gift && FC.Shop.grant && FC.Shop.grant(gift.cat, gift.id)) giftTxt = 'Item novo: ' + FC.Shop.itemName(gift.cat, gift.id);
+    const c = 40 + lv * 15 + (gift && !giftTxt ? 120 : 0);
+    setTimeout(() => coins(c, 'nível ' + lv), 700);
+    banner('SUBIU DE NÍVEL!', `Nível ${lv} · ${titleOf(lv)}`, giftTxt || `+${c} moedas`, 'lv');
+    if (FC.Audio.levelUp) FC.Audio.levelUp();
+  }
+  function bumpMission(id, n) {
+    rollDaily();
+    for (const m of p.daily.missions) {
+      if (m.id !== id || m.done) continue;
+      const def = MISSIONS[id];
+      m.prog = Math.min(def.n, m.prog + (n || 1));
+      if (m.prog >= def.n) {
+        m.done = true; p.stats.missions++;
+        sess.missions.push(def.txt);
+        setTimeout(() => { coins(def.r, 'missão'); gainXP(30, 'missão'); }, 400);
+        banner('MISSÃO COMPLETA!', def.txt, `+${def.r} moedas · +30 XP`, 'mis');
+      }
+    }
+    save(); renderCard();
+  }
+  function checkAch() {
+    for (const a of ACH) {
+      if (p.ach[a.id] || !a.ok(p.stats, p)) continue;
+      p.ach[a.id] = Date.now(); sess.ach.push(a.t);
+      save();
+      setTimeout(() => coins(a.r, 'conquista'), 300);
+      banner('CONQUISTA!', a.t, a.d + ` · +${a.r} moedas`, 'ach');
+    }
+  }
+
+  /* ---------------- eventos vindos do jogo ---------------- */
+  function ev(type, d) {
+    d = d || {};
+    const s = p.stats;
+    switch (type) {
+      case 'goal': {
+        s.goals++; sess.goals++;
+        gainXP(XP.goal, 'gol'); bumpMission('goals3'); bumpMission('goals6');
+        const t = d.kind;
+        if (t === 'volley') { s.volleys++; gainXP(XP.volley, 'voleio'); bumpMission('volley1'); }
+        if (t === 'curve') { s.curves++; gainXP(XP.curve, 'curva'); bumpMission('curve1'); }
+        if (t === 'bomba') { s.bombas++; gainXP(XP.bomba, 'bomba'); bumpMission('bomba1'); }
+        if (sess.goals === 3) { s.hattricks++; gainXP(XP.hattrick, 'hat-trick'); banner('HAT-TRICK!', '3 gols na mesma partida', '+' + XP.hattrick + ' XP', 'hat'); }
+        break;
+      }
+      case 'assist': s.assists++; sess.assists++; gainXP(XP.assist, 'assistência'); bumpMission('assist2'); break;
+      case 'tackle': s.tackles++; gainXP(XP.tackle, 'roubada'); bumpMission('tackle5'); break;
+      case 'save': s.saves++; gainXP(XP.save, 'defesa'); bumpMission('save3'); break;
+      case 'score': // placar mudou: guarda se você esteve perdendo (para a "virada")
+        if (d.mine !== undefined && d.score[d.mine] < d.score[1 - d.mine]) sess.wasBehind = true;
+        break;
+      case 'match': {
+        s.matches++; bumpMission('play3');
+        if (d.caos) bumpMission('caos2');
+        if (d.online) bumpMission('online1');
+        if (d.result === 'win') {
+          s.wins++; gainXP(XP.win, 'vitória'); bumpMission('win1'); bumpMission('win3');
+          if (d.level === 'dificil') { s.hardWins++; bumpMission('hard1'); }
+          if (d.conceded === 0) { s.cleanWins++; bumpMission('clean1'); }
+          if (sess.wasBehind) { s.comebacks++; banner('VIRADA!', 'Você estava perdendo e ganhou!', '', 'hat'); }
+        } else if (d.result === 'draw') { s.draws++; gainXP(XP.draw, 'empate'); }
+        else { s.losses++; gainXP(XP.loss, 'partida'); }
+        save(); checkAch();
+        break;
+      }
+    }
+    save();
+  }
+
+  /* ---------------- prêmio diário (sequência de dias) ---------------- */
+  function dailyCheck() {
+    rollDaily();
+    const t = today();
+    if (p.daily.claimed === t) return;
+    const gap = p.daily.last ? dayDiff(p.daily.last, t) : 99;
+    const streak = gap === 1 ? p.daily.streak + 1 : (gap === 0 ? p.daily.streak : 1);
+    const idx = (streak - 1) % 7, prize = STREAK[idx];
+    const el = $('daily'); if (!el) return;
+    $('dStreak').textContent = streak === 1 ? 'Primeiro dia! Volte amanhã para ganhar mais.' : `${streak} dias seguidos! Não quebre a sequência.`;
+    $('dDays').innerHTML = STREAK.map((v, i) => `<div class="dday ${i < idx ? 'got' : i === idx ? 'now' : ''}"><small>Dia ${i + 1}</small><b>${i === 6 ? '🎁' : v}</b>${i === 6 ? '<small>baú</small>' : '<small>moedas</small>'}</div>`).join('');
+    el.classList.remove('hidden');
+    $('bDaily').onclick = () => {
+      p.daily.claimed = t; p.daily.last = t; p.daily.streak = streak; save();
+      el.classList.add('hidden');
+      if (idx === 6) { // baú: um item que você não tem, ou muitas moedas
+        const g = FC.Shop.randomLocked ? FC.Shop.randomLocked() : null;
+        if (g && FC.Shop.grant(g.cat, g.id)) banner('BAÚ ABERTO!', FC.Shop.itemName(g.cat, g.id), 'Já está na sua loja', 'lv');
+        else coins(prize, 'baú');
+      } else coins(prize, 'prêmio diário');
+      gainXP(15, 'dia jogando'); checkAch(); renderCard();
+    };
+  }
+
+  /* ---------------- interface ---------------- */
+  // banner grande no meio da tela (subiu de nível, missão, conquista)
+  const queue = []; let showing = false;
+  function banner(title, sub, extra, kind) { queue.push({ title, sub, extra, kind }); if (!showing) nextBanner(); }
+  function nextBanner() {
+    const b = queue.shift(), el = $('pBanner');
+    if (!b || !el) { showing = false; return; }
+    showing = true;
+    el.className = 'pb ' + (b.kind || '');
+    el.innerHTML = `<div class="pbT">${esc(b.title)}</div><div class="pbS">${esc(b.sub)}</div>${b.extra ? `<div class="pbE">${esc(b.extra)}</div>` : ''}`;
+    void el.offsetWidth; el.classList.add('show');
+    if (FC.Audio.fanfare) FC.Audio.fanfare(b.kind);
+    setTimeout(() => { el.classList.remove('show'); setTimeout(nextBanner, 350); }, 2300);
+  }
+  // número de XP subindo perto do placar
+  function float(txt, why) {
+    const host = $('xpFloat'); if (!host) return;
+    const d = document.createElement('div'); d.className = 'xpf'; d.textContent = txt + (why ? ' · ' + why : '');
+    host.appendChild(d); setTimeout(() => d.remove(), 1700);
+  }
+
+  function renderCard() {
+    rollDaily();
+    const n = need(p.level), pct = Math.min(100, p.xp / n * 100);
+    if ($('lvNum')) {
+      $('lvNum').textContent = p.level; $('lvTitle').textContent = titleOf(p.level);
+      $('lvBar').style.width = pct.toFixed(1) + '%'; $('lvXp').textContent = `${p.xp} / ${n} XP`;
+      $('lvStreak').textContent = p.daily.streak > 1 ? `🔥 ${p.daily.streak} dias` : '';
+      $('misList').innerHTML = p.daily.missions.map(m => {
+        const def = MISSIONS[m.id]; if (!def) return '';
+        return `<div class="mis ${m.done ? 'done' : ''}"><div class="mt"><span>${m.done ? '✓ ' : ''}${esc(def.txt)}</span><b>${m.done ? 'feito' : m.prog + '/' + def.n}</b></div><div class="mb"><i style="width:${m.prog / def.n * 100}%"></i></div><small>+${def.r} moedas</small></div>`;
+      }).join('');
+      const got = ACH.filter(a => p.ach[a.id]).length;
+      $('bAch').textContent = `Conquistas ${got}/${ACH.length}`;
+    }
+    if ($('hudLv')) $('hudLv').textContent = 'Nv ' + p.level;
+  }
+  function openAch() {
+    $('achList').innerHTML = ACH.map(a => `<div class="achI ${p.ach[a.id] ? 'got' : ''}"><div class="ai">${p.ach[a.id] ? '🏆' : '🔒'}</div><div><b>${esc(a.t)}</b><small>${esc(a.d)}</small></div><span>+${a.r}</span></div>`).join('');
+    const s = p.stats;
+    $('achStats').innerHTML = `<span>${s.goals} gols</span><span>${s.assists} assist.</span><span>${s.wins}V ${s.draws}E ${s.losses}D</span><span>${s.volleys} voleios</span><span>${s.tackles} roubadas</span>`;
+    $('achModal').classList.remove('hidden');
+  }
+
+  // resumo no fim da partida
+  function summaryHTML() {
+    const lv = p.level, n = need(lv), pct = Math.min(100, p.xp / n * 100);
+    const lines = [];
+    if (sess.goals) lines.push(`⚽ ${sess.goals} gol${sess.goals > 1 ? 's' : ''}`);
+    if (sess.assists) lines.push(`🅰️ ${sess.assists} assistência${sess.assists > 1 ? 's' : ''}`);
+    sess.missions.forEach(m => lines.push('✅ Missão: ' + esc(m)));
+    sess.ach.forEach(a => lines.push('🏆 Conquista: ' + esc(a)));
+    sess.levels.forEach(l => lines.push(`⭐ Subiu para o nível ${l}!`));
+    const next = p.daily.missions.find(m => !m.done);
+    const tip = next ? `Próxima missão: ${esc(MISSIONS[next.id].txt)} (${next.prog}/${MISSIONS[next.id].n})` : 'Todas as missões de hoje feitas! Volte amanhã para novas.';
+    return `<div class="sumXp"><div class="sumTop"><b>Nível ${lv}</b><span>+${sess.xp} XP · +${sess.coins} moedas</span></div>
+      <div class="lvBar"><i style="width:${pct}%"></i></div></div>
+      ${lines.length ? `<div class="sumL">${lines.map(l => `<div>${l}</div>`).join('')}</div>` : ''}
+      <div class="sumTip">${tip}</div>`;
+  }
+
+  function init() {
+    rollDaily(); renderCard();
+    if ($('bAch')) $('bAch').onclick = openAch;
+    if ($('bAchClose')) $('bAchClose').onclick = () => $('achModal').classList.add('hidden');
+    if ($('achModal')) $('achModal').addEventListener('click', e => { if (e.target.id === 'achModal') $('achModal').classList.add('hidden'); });
+    // moedas ganhas entram no resumo da partida
+    if (FC.Shop && FC.Shop.onAdd) FC.Shop.onAdd(n => { if (sess) sess.coins += n; });
+    // passou da meia-noite com o jogo aberto: missões novas
+    setInterval(() => { if (p.daily.date !== today()) { rollDaily(); renderCard(); } }, 60000);
+  }
+
+  return {
+    init, ev, newSession, dailyCheck, renderCard, summaryHTML, banner,
+    get level() { return p.level; }, get session() { return sess; },
+    _p: () => p, _reset: () => { localStorage.removeItem('fc_prog'); }
+  };
+})();
+
+</script>
+<script>
+/* ---- js/touch.js ---- */
+/* =========================================================
+   FUT CHILL — touch.js
+   Controles de toque para celular/tablet: analógico virtual
+   (esquerda), arrastar para olhar (direita) e botões de ação.
+   Só aparece em telas de toque (ou com ?toque=1 no link).
+   ========================================================= */
+FC.Touch = (() => {
+  const isTouch = /[?&]toque=1/.test(location.search) ||
+    ((('ontouchstart' in window) || navigator.maxTouchPoints > 0) && matchMedia('(pointer: coarse)').matches);
+  const st = { mx: 0, my: 0, lx: 0, ly: 0, held: {}, tap: {} };
+  let root = null, visible = false;
+  const stick = { id: null, ox: 0, oy: 0, x: 0, y: 0 }, look = { id: null, x: 0, y: 0 };
+  const btnTouch = new Map(); // touchId -> ação
+
+  // ação -> rótulo do botão (o goleiro muda os rótulos)
+  const BTNS = [
+    { a: 'shoot', t: 'CHUTE', c: 'big', k: 'shoot' },
+    { a: 'pass', t: 'PASSE', c: 'mid', k: 'pass' },
+    { a: 'chapa', t: 'CHAPÉU', c: 'sm', k: 'chapa' },
+    { a: 'trivela', t: 'TRIVELA', c: 'sm', k: 'trivela' },
+    { a: 'slide', t: 'CARRINHO', c: 'sm', k: 'slide' },
+    { a: 'dribble', t: 'DRIBLE', c: 'sm', k: 'dribble' },
+    { a: 'jump', t: 'PULO', c: 'sm', k: 'jump' },
+    { a: 'sprint', t: 'CORRER', c: 'sm tog', k: 'sprint' }
+  ];
+  const TOP = [
+    { a: 'pause', t: '❚❚' }, { a: 'cam', t: '🎥' }, { a: 'reset', t: '⚽' },
+    { a: 'item1', t: '1' }, { a: 'item2', t: '2' }, { a: 'item3', t: '3' }
+  ];
+  let sprintOn = false;
+
+  function build() {
+    root = document.createElement('div'); root.id = 'touchUI'; root.className = 'hidden';
+    root.innerHTML = `
+      <div id="tLeft"><div id="tBase"><div id="tKnob"></div></div></div>
+      <div id="tRight"></div>
+      <div id="tBtns">${BTNS.map(b => `<button class="tb ${b.c}" data-a="${b.a}">${b.t}</button>`).join('')}</div>
+      <div id="tTop">${TOP.map(b => `<button class="tt" data-a="${b.a}">${b.t}</button>`).join('')}</div>
+      <div id="tRotate">Vire o celular de lado para jogar 📱↻</div>`;
+    document.body.appendChild(root);
+    const opt = { passive: false };
+    root.addEventListener('touchstart', onStart, opt);
+    root.addEventListener('touchmove', onMove, opt);
+    root.addEventListener('touchend', onEnd, opt);
+    root.addEventListener('touchcancel', onEnd, opt);
+    // o cartão do tutorial vira botão "continuar" no celular
+    const tut = document.getElementById('tut');
+    if (tut) tut.addEventListener('click', () => { if (visible) st.tap.enter = true; });
+  }
+
+  function onStart(e) {
+    e.preventDefault();
+    for (const t of e.changedTouches) {
+      const el = document.elementFromPoint(t.clientX, t.clientY);
+      const b = el && el.closest && el.closest('[data-a]');
+      if (b) {
+        const a = b.dataset.a;
+        if (a === 'sprint') { sprintOn = !sprintOn; b.classList.toggle('on', sprintOn); continue; }
+        st.held[a] = true; st.tap[a] = true; btnTouch.set(t.identifier, { a, el: b }); b.classList.add('down');
+        if (navigator.vibrate) try { navigator.vibrate(8); } catch (err) { }
+        continue;
+      }
+      if (t.clientX < innerWidth * 0.42 && stick.id === null) {
+        stick.id = t.identifier; stick.ox = t.clientX; stick.oy = t.clientY; stick.x = 0; stick.y = 0;
+        const base = document.getElementById('tBase');
+        base.style.left = (t.clientX - 60) + 'px'; base.style.top = (t.clientY - 60) + 'px'; base.classList.add('on');
+        setKnob(0, 0);
+      } else if (look.id === null) { look.id = t.identifier; look.x = t.clientX; look.y = t.clientY; }
+    }
+  }
+  function onMove(e) {
+    e.preventDefault();
+    for (const t of e.changedTouches) {
+      if (t.identifier === stick.id) {
+        let dx = t.clientX - stick.ox, dy = t.clientY - stick.oy; const d = Math.hypot(dx, dy), R = 55;
+        if (d > R) { dx = dx / d * R; dy = dy / d * R; }
+        stick.x = dx / R; stick.y = dy / R; setKnob(dx, dy);
+      } else if (t.identifier === look.id) {
+        st.lx += t.clientX - look.x; st.ly += t.clientY - look.y; look.x = t.clientX; look.y = t.clientY;
+      } else if (btnTouch.has(t.identifier)) {
+        // arrastar o dedo para fora do botão de chute também olha (mirar segurando o chute)
+        const bt = btnTouch.get(t.identifier);
+        if (bt.lx !== undefined) { st.lx += (t.clientX - bt.lx) * 0.8; st.ly += (t.clientY - bt.ly) * 0.8; }
+        bt.lx = t.clientX; bt.ly = t.clientY;
+      }
+    }
+  }
+  function onEnd(e) {
+    e.preventDefault();
+    for (const t of e.changedTouches) {
+      if (t.identifier === stick.id) { stick.id = null; stick.x = stick.y = 0; document.getElementById('tBase').classList.remove('on'); }
+      if (t.identifier === look.id) look.id = null;
+      const b = btnTouch.get(t.identifier);
+      if (b) { st.held[b.a] = false; b.el.classList.remove('down'); btnTouch.delete(t.identifier); }
+    }
+  }
+  function setKnob(dx, dy) { const k = document.getElementById('tKnob'); if (k) k.style.transform = `translate(${dx}px,${dy}px)`; }
+
+  /* junta o toque nas ações do quadro (chamado pelo FC.Input.poll) */
+  function apply(a, dt, sens) {
+    if (!visible) return;
+    const dzv = v => Math.abs(v) < 0.12 ? 0 : v;
+    const sx = dzv(stick.x), sy = dzv(stick.y);
+    if (sx || sy) { a.moveX = sx; a.moveY = -sy; a.pad = false; }
+    // empurrar o analógico até o fim também corre
+    a.sprint = a.sprint || sprintOn || Math.hypot(stick.x, stick.y) > 0.97;
+    a.lookDX += st.lx * 0.0058 * sens; a.lookDY += st.ly * 0.0046 * sens;
+    st.lx = st.ly = 0;
+    for (const k of ['shoot', 'pass', 'chapa', 'trivela', 'slide', 'dribble', 'jump', 'pause', 'cam', 'reset', 'item1', 'item2', 'item3', 'enter']) {
+      if (st.held[k] || st.tap[k]) a[k] = true;
+    }
+    st.tap = {};
+  }
+
+  function show(v) {
+    if (!isTouch) return;
+    if (!root) build();
+    visible = v; root.classList.toggle('hidden', !v);
+    document.body.classList.toggle('touchMode', v);
+    if (!v) { stick.id = look.id = null; stick.x = stick.y = 0; st.held = {}; btnTouch.clear(); }
+    if (v) { // tela cheia + paisagem quando possível
+      try { const d = document.documentElement; if (!document.fullscreenElement && d.requestFullscreen) d.requestFullscreen({ navigationUI: 'hide' }).catch(() => { }); } catch (err) { }
+      try { screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => { }); } catch (err) { }
+    }
+  }
+  // goleiro: os botões mudam de nome
+  let gkMode = null;
+  function keeper(on) {
+    if (!root || gkMode === on) return; gkMode = on;
+    const L = on ? { shoot: 'CHUTÃO', pass: 'REPOR', chapa: '◀ PULO', trivela: 'PULO ▶' } : { shoot: 'CHUTE', pass: 'PASSE', chapa: 'CHAPÉU', trivela: 'TRIVELA' };
+    for (const k in L) { const b = root.querySelector(`[data-a="${k}"]`); if (b) b.textContent = L[k]; }
+  }
+
+  return { active: isTouch, apply, show, keeper, get visible() { return visible; } };
 })();
 
 </script>
@@ -4557,7 +5124,7 @@ FC.UI = (() => {
     const Q = [['baixa', 'Baixa'], ['media', 'Média'], ['alta', 'Alta']];
     $('chQuality').innerHTML = Q.map(([id, l]) => `<button class="chip" data-v="${id}">${l}</button>`).join('');
     const markQ = () => $('chQuality').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === FC.settings.quality));
-    $('chQuality').onclick = e => { const b = e.target.closest('button'); if (!b) return; FC.settings.quality = b.dataset.v; FC.saveSettings(); markQ(); handlers.onQuality && handlers.onQuality(); };
+    $('chQuality').onclick = e => { const b = e.target.closest('button'); if (!b) return; FC.settings.quality = b.dataset.v; FC.settings.qualityManual = true; FC.saveSettings(); markQ(); handlers.onQuality && handlers.onQuality(); };
     markQ();
     const V = FC.Audio.vol;
     [['vMaster', 'master'], ['vSfx', 'sfx'], ['vAmb', 'amb'], ['vMusic', 'music']].forEach(([el, k]) => { $(el).value = V[k]; $(el).oninput = e => FC.Audio.setVolume(k, +e.target.value); });
@@ -4616,6 +5183,7 @@ FC.UI = (() => {
     $('curve').textContent = curve > 0 ? 'Chapa: curva para a esquerda' : curve < 0 ? 'Trivela: curva para a direita' : '';
   }
   function hint(pad) {
+    if (FC.Touch && FC.Touch.active && !pad) { $('hint').innerHTML = '<b>Celular:</b> dedo na esquerda anda · arraste na direita para olhar · segure CHUTE e solte · empurre o analógico até o fim para correr'; return; }
     $('hint').innerHTML = pad
       ? '<b>Controle:</b> D-pad equipa item, RT usa · RT chute · LT passe · LB chapa · RB trivela · X drible · B carrinho · A pulo · Y câmera · Start pausa'
       : '<b>1 / 2</b> equipa item, clique usa · <b>Mouse:</b> esq. chute · dir. passe (segure) · <b>Q</b> chapéu/chapa · <b>E</b> trivela · <b>F</b> drible · <b>C</b> carrinho · <b>V</b> câmera · <b>R</b> buscar bola · <b>←→</b> girar · <b>Esc</b> pausa';
@@ -4726,7 +5294,7 @@ FC.UI = (() => {
     try {
       if (envRT) { envRT.dispose(); envRT = null; }
       scene.environment = null;
-      if (FC.settings.quality === 'baixa' || !G.world) return;
+      if (FC.settings.quality !== 'alta' || !G.world) return;
       let skyMesh = null;
       G.world.group.traverse(o => { if (!skyMesh && o.isMesh && o.material && o.material.uniforms && o.material.uniforms.sunDir) skyMesh = o; });
       if (!skyMesh) return;
@@ -4828,7 +5396,7 @@ FC.UI = (() => {
     G.me.avatar.root.visible = true;
     G.me.spawn(G.team, G.world.map);
     G.ball.mesh.visible = true; FC.Shop.applyBall(G.ball, scene); G.touches = [];
-    G.state = 'play';
+    G.state = 'play'; FC.Progress.newSession();
     FC.UI.showMenu(false); FC.UI.setRoom(G.code, G.remotes.size + 1);
     FC.UI.hint(FC.Input.hasPad());
     FC.Audio.setAmbient(G.world.map.id); FC.Audio.whistle();
@@ -4847,13 +5415,13 @@ FC.UI = (() => {
     if (G.me) { G.me.clearFx(); G.me.avatar.setFx(0, 0); }
     G.state = 'menu'; G.code = null; G.paused = false;
     FC.UI.showPause(false); FC.UI.showMenu(true); FC.UI.setRoom(null); FC.UI.final(false); FC.UI.clock(null); G.matchOver = false;
-    FC.Input.setEnabled(false); FC.Input.unlock();
+    FC.Input.setEnabled(false); FC.Input.unlock(); FC.Touch.show(false);
     if (G.me) G.me.avatar.root.visible = false;
     G.ball.reset(); G.ball.mesh.visible = true;
   }
-  function pause() { if (G.state !== 'play' || G.matchOver) return; G.paused = true; FC.Input.setEnabled(false); FC.UI.showPause(true, G.mode !== 'client');
+  function pause() { if (G.state !== 'play' || G.matchOver) return; G.paused = true; FC.Input.setEnabled(false); FC.Touch.show(false); FC.UI.showPause(true, G.mode !== 'client');
     document.getElementById('pauseNote').textContent = G.mode === 'solo' ? 'Jogo pausado: o tempo, a bola e o bot ficam parados.' : 'No online a partida continua para os outros enquanto você está aqui.'; }
-  function resume() { G.paused = false; FC.UI.showPause(false); FC.Input.setEnabled(true); if (!FC.Input.hasPad()) FC.Input.lock(); }
+  function resume() { G.paused = false; FC.UI.showPause(false); FC.Input.setEnabled(true); FC.Touch.show(true); if (!FC.Input.hasPad() && !FC.Touch.active) FC.Input.lock(); }
   // janela perdeu o foco (alt+tab): pausa contra o bot / treino e silencia
   addEventListener('blur', () => { if (G.state === 'play' && G.mode === 'solo' && !G.paused && !G.matchOver) { FC.Input.unlock(); pause(); } });
   document.addEventListener('visibilitychange', () => FC.Audio.suspend(document.hidden));
@@ -4927,19 +5495,24 @@ FC.UI = (() => {
     let msg;
     if (a === b) msg = 'Empate!';
     else { const win = a > b ? 0 : 1; msg = win === mine ? 'Você venceu! Boa!' : (G.vsBot ? `${G.bot.name} venceu. Bora a revanche?` : `Time ${FC.TEAMS[win].name} venceu.`); }
-    FC.Input.setEnabled(false); FC.Input.unlock();
+    FC.Input.setEnabled(false); FC.Input.unlock(); FC.Touch.show(false);
     if (a !== b && (a > b ? 0 : 1) === mine) setTimeout(() => FC.Shop.add(50, 'vitória'), 900);
     FC.UI.final(true, score, msg, G.mode !== 'client');
+    const result = a === b ? 'draw' : ((a > b ? 0 : 1) === mine ? 'win' : 'loss');
+    if (!G.tutorial) FC.Progress.ev('match', { result, level: G.vsBot ? FC.UI.botLevel : null, caos: !!G.caos, online: G.mode !== 'solo', conceded: score[1 - mine] });
+    const sumEl = document.getElementById('fSum');
+    sumEl.innerHTML = FC.Progress.summaryHTML();
+    setTimeout(() => { if (G.matchOver) sumEl.innerHTML = FC.Progress.summaryHTML(); }, 1300);
     if (G.mode === 'host') FC.Net.broadcast({ t: 'end', score });
   }
   function restartMatch() {
-    G.score = [0, 0]; FC.UI.setScore(G.score);
+    G.score = [0, 0]; FC.UI.setScore(G.score); FC.Progress.newSession();
     setupRule(G.rule.id); kickoff();
-    FC.Input.setEnabled(true); if (!FC.Input.hasPad()) FC.Input.lock();
+    FC.Input.setEnabled(true); FC.Touch.show(true); if (!FC.Input.hasPad() && !FC.Touch.active) FC.Input.lock();
     if (G.mode === 'host') FC.Net.broadcast({ t: 'restart', rule: G.rule.id });
   }
   FC.Net.on('end', d => { G.score = d.score; FC.UI.setScore(G.score); endMatch(d.score); });
-  FC.Net.on('restart', d => { G.score = [0, 0]; FC.UI.setScore(G.score); setupRule(d.rule); FC.Input.setEnabled(true); });
+  FC.Net.on('restart', d => { FC.Progress.newSession(); G.score = [0, 0]; FC.UI.setScore(G.score); setupRule(d.rule); FC.Input.setEnabled(true); FC.Touch.show(true); });
 
   /* ---------------- Goleiros do computador ---------------- */
   G.keepers = [];
@@ -5023,11 +5596,12 @@ FC.UI = (() => {
       if (G.mode === 'host') { FC.Net.sendTo(best, msg); G.ignoreHits[best] = G.time + 0.6; } else if (G.mode === 'client') FC.Net.toHost(msg);
       if (stole && !soft) FC.UI.mini('Carrinho! Você roubou a bola', 1300);
     }
+    if (stole && !G.tutorial) FC.Progress.ev('tackle');
     return stole;
   }
   function tackled(d) {
     G.me.hasBall = false; G.me.touchCD = d.soft ? 0.8 : 1.1; G.me.cancelCharge();
-    if (!d.soft) G.me.stunT = Math.max(G.me.stunT || 0, 0.6);
+    if (!d.soft) { G.me.stunT = Math.max(G.me.stunT || 0, 0.6); FC.juice('hit'); }
     FC.UI.mini(d.soft ? `${d.by || 'Alguém'} roubou sua bola` : `${d.by || 'Alguém'} te deu um carrinho`, 1500); FC.Input.rumble(0.6, 200);
   }
   // host: aplica em si ou repassa ao alvo; cliente: aplica se for com ele
@@ -5090,6 +5664,13 @@ FC.UI = (() => {
     // moedas
     if (info.who && info.who === mine) FC.Shop.add(35, 'gol');
     if (info.ast && info.ast === mine) FC.Shop.add(15, 'assistência');
+    // progresso (XP, missões, conquistas)
+    if (!G.tutorial) {
+      const t = info.label && info.label.title || '';
+      if (info.who && info.who === mine) FC.Progress.ev('goal', { kind: /VOLEIO/.test(t) ? 'volley' : /CURVA/.test(t) ? 'curve' : /BOMBA/.test(t) ? 'bomba' : '' });
+      if (info.ast && info.ast === mine) FC.Progress.ev('assist');
+      FC.Progress.ev('score', { score: G.score, mine: G.team });
+    }
     // comemoração: quem fez o gol aperta 1, 2 ou 3; o bot comemora sozinho
     G.celebMe = info.who === mine;
     if (G.celebMe) {
@@ -5101,7 +5682,7 @@ FC.UI = (() => {
       FC.Shop.goalFx('confete', side, scene, G.world.map);
     } else if (!G.remotes.has(info.who)) FC.Shop.goalFx('confete', side, scene, G.world.map);
     const team = side > 0 ? 0 : 1;
-    FC.Audio.goal(G.world.map.id); G.world.shakeNet(side);
+    FC.Audio.goal(G.world.map.id); G.world.shakeNet(side); FC.juice('goal');
     const lb = info.label;
     FC.UI.toast(lb ? lb.title : 'GOOOL!', `${lb ? lb.sub + ' · ' : ''}${scorer ? scorer + ' · ' : ''}${FC.TEAMS[team].name} ${G.score[0]} – ${G.score[1]}`, 3200);
     if (lb) FC.Audio.uh && FC.Audio.uh(G.world.map.id);
@@ -5111,7 +5692,7 @@ FC.UI = (() => {
     const authoritative = G.mode !== 'client';
     for (const [type, val] of G.ball.events) {
       if (type === 'bounce') FC.Audio.bounce(val, G.world.map.surface);
-      else if (type === 'post') { FC.Audio.post(val); if (val > 8) { FC.Audio.uh(G.world.map.id); FC.UI.mini('NA TRAVE!', 1200); } }
+      else if (type === 'post') { FC.Audio.post(val); if (val > 6) FC.juice('post'); if (val > 8) { FC.Audio.uh(G.world.map.id); FC.UI.mini('NA TRAVE!', 1200); } }
       else if (type === 'net') FC.Audio.net();
       else if (type === 'wall') FC.Audio.wall(val);
       else if (type === 'body') FC.Audio.touch();
@@ -5183,9 +5764,41 @@ FC.UI = (() => {
       return;
     }
 
-    try { if (FC.Replay.playing) replayFrame(dt); else playFrame(dt); } catch (err) { reportError(err); }
+    // "hit-stop": um instante em câmera lenta nos chutes fortes (sensação de impacto)
+    autoQuality(raw);
+    let sdt = dt;
+    if (G.hitStop > 0) { G.hitStop -= dt; sdt = dt * 0.22; }
+    try { if (FC.Replay.playing) replayFrame(dt); else playFrame(sdt); } catch (err) { reportError(err); }
+    // tremida de câmera (chute forte, gol, trave, carrinho)
+    let ox = 0, oy = 0, oz = 0;
+    if (G.shake > 0.002 && !G.paused && FC.settings.shake !== false) {
+      const a = G.shake * 0.09; ox = (Math.random() - 0.5) * a; oy = (Math.random() - 0.5) * a; oz = (Math.random() - 0.5) * a;
+      camera.position.x += ox; camera.position.y += oy; camera.position.z += oz;
+      G.shake *= Math.exp(-dt * 7);
+    }
     renderer.render(scene, camera);
+    camera.position.x -= ox; camera.position.y -= oy; camera.position.z -= oz;
   }
+  // qualidade automática: se o jogo estiver travando, baixa um nível (só se você não escolheu na mão)
+  let aqT = 0, aqN = 0, aqWarm = 0;
+  function autoQuality(raw) {
+    if (G.state !== 'play' || G.paused || FC.settings.qualityManual || document.hidden) { aqT = aqN = 0; aqWarm = 0; return; }
+    aqWarm += raw; if (aqWarm < 2) return;          // espera o mapa "assentar"
+    aqT += raw; aqN++;
+    if (aqT < 4) return;
+    const fps = aqN / aqT; aqT = aqN = 0;
+    const order = ['alta', 'media', 'baixa'], i = order.indexOf(FC.settings.quality);
+    if (fps < 38 && i < 2) {
+      FC.settings.quality = order[i + 1]; FC.saveSettings(); applyQuality();
+      FC.UI.mini('Gráfico ajustado para o jogo ficar mais liso (' + (i === 0 ? 'média' : 'baixa') + ')', 2600);
+    }
+  }
+  FC.juice = (kind, v) => {
+    if (kind === 'shot') { G.shake = Math.max(G.shake || 0, 0.25 + v * 0.55); if (v > 0.85) G.hitStop = 0.07; }
+    else if (kind === 'goal') G.shake = Math.max(G.shake || 0, 1.1);
+    else if (kind === 'post') G.shake = Math.max(G.shake || 0, 0.5);
+    else if (kind === 'hit') G.shake = Math.max(G.shake || 0, 0.7);
+  };
 
   let errShown = 0;
   function reportError(err) {
@@ -5242,7 +5855,7 @@ FC.UI = (() => {
       G.me.isKeeper = !teamKeeper && (inBox || G.me.gkHold);
       G.me.blockCatch = G.ballHeldBy && G.ballHeldBy !== 'me';
       if (G.me.isKeeper && !was) FC.UI.mini('Você é o goleiro! Q / E mergulham · encoste na bola para agarrar', 2400);
-      FC.UI.keeper(G.me.isKeeper, G.me.gkHold, G.me.gkHoldT);
+      FC.UI.keeper(G.me.isKeeper, G.me.gkHold, G.me.gkHoldT); FC.Touch.keeper(!!(G.me.isKeeper || G.me.gkHold));
     }
     G.me.update(dt, inp, G.ball, G.world);
     if (G.me.gkHold) { // segurando a bola não sai da área
@@ -5331,7 +5944,8 @@ FC.UI = (() => {
   if (typeof THREE === 'undefined') FC.UI.status('Three.js não carregou. Verifique a internet.');
   if (typeof Peer === 'undefined') FC.UI.status('PeerJS não carregou: o modo solo funciona, o online precisa de internet.');
   FC.game = G; // útil para depurar no console
-  FC.Tutorial.intro();
+  FC.Progress.init();
+  FC.Tutorial.intro(() => FC.Progress.dailyCheck());
   requestAnimationFrame(frame);
 })();
 
