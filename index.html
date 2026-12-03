@@ -84,9 +84,9 @@ kbd{font:600 12px Barlow,system-ui,sans-serif;background:rgba(255,255,255,.1);bo
 @keyframes maxp{to{box-shadow:0 0 0 2px #fde047,0 0 28px #facc15}}
 #curve{position:absolute;bottom:106px;left:50%;transform:translateX(-50%);font-size:13px;font-weight:700;color:#fff;text-shadow:0 1px 6px #000}
 #hint{position:absolute;left:14px;bottom:14px;font-size:12px;background:rgba(8,12,22,.6);border-radius:10px;padding:8px 10px;max-width:330px;transition:opacity 1s}
-#toast{position:absolute;top:30%;left:50%;transform:translate(-50%,-50%);text-align:center;font-family:var(--cond);font-weight:800;font-size:clamp(38px,8vw,92px);line-height:1;text-shadow:0 6px 30px rgba(0,0,0,.5);opacity:0;transition:opacity .3s}
-#toast small{display:block;font-size:.3em;font-family:Barlow,system-ui,sans-serif;font-weight:600;margin-top:8px}
-#mini{position:absolute;top:64px;left:50%;transform:translateX(-50%);font-size:14px;font-weight:600;background:rgba(8,12,22,.65);padding:5px 12px;border-radius:999px;opacity:0;transition:opacity .3s}
+#toast{position:absolute;top:92px;left:50%;transform:translateX(-50%);max-width:min(560px,90vw);text-align:center;font-family:var(--cond);font-weight:800;font-size:clamp(20px,2.8vw,30px);letter-spacing:.02em;line-height:1.05;padding:7px 18px 8px;border-radius:14px;background:linear-gradient(180deg,rgba(8,12,22,.78),rgba(8,12,22,.6));border:1px solid rgba(255,255,255,.12);box-shadow:0 6px 24px rgba(0,0,0,.35);opacity:0;transition:opacity .3s,transform .3s;pointer-events:none}
+#toast small{display:block;font-size:.5em;font-family:Barlow,system-ui,sans-serif;font-weight:600;margin-top:3px;color:#cbd5e1;letter-spacing:0}
+#mini{position:absolute;top:158px;left:50%;transform:translateX(-50%);font-size:14px;font-weight:600;background:rgba(8,12,22,.65);padding:5px 12px;border-radius:999px;opacity:0;transition:opacity .3s}
 #pad{position:absolute;top:14px;right:14px;font-size:12px;background:rgba(8,12,22,.65);padding:6px 10px;border-radius:10px}
 #board{position:absolute;top:80px;left:50%;transform:translateX(-50%);width:min(420px,92vw)}
 #board table{width:100%;border-collapse:collapse;font-size:14px}
@@ -106,8 +106,13 @@ kbd{font:600 12px Barlow,system-ui,sans-serif;background:rgba(255,255,255,.1);bo
 #replayTag small{font-family:Barlow,system-ui,sans-serif;font-weight:600;font-size:12px;color:var(--mute);letter-spacing:0}
 @keyframes blink{50%{opacity:.2}}
 body.replaying #replayTag{display:flex}
-body.replaying #cross,body.replaying #power,body.replaying #slots,body.replaying #possess,body.replaying #useTip,body.replaying #hint,body.replaying #curve{display:none!important}
+body.celebrating #hint,body.replaying #cross,body.replaying #power,body.replaying #slots,body.replaying #possess,body.replaying #useTip,body.replaying #hint,body.replaying #curve{display:none!important}
 body.replaying #hud::after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 120px rgba(0,0,0,.55);pointer-events:none}
+#olePop{position:fixed;top:200px;left:50%;transform:translateX(-50%) scale(.6);opacity:0;pointer-events:none;z-index:4;text-align:center;font-family:var(--cond,"Barlow Condensed"),Barlow,sans-serif;transition:opacity .25s,transform .35s cubic-bezier(.2,1.6,.4,1)}
+#olePop.on{opacity:1;transform:translateX(-50%) scale(1)}
+#olePop b{display:block;font-size:44px;font-weight:800;font-style:italic;color:#facc15;text-shadow:0 3px 0 #92400e,0 8px 24px rgba(0,0,0,.5);letter-spacing:.04em}
+#olePop small{font:600 13px Barlow,system-ui,sans-serif;color:#fef3c7;background:rgba(8,12,22,.6);padding:3px 10px;border-radius:999px}
+body.replaying #olePop{display:none}
 #gkPanel{position:absolute;right:14px;top:64px;display:flex;flex-direction:column;gap:3px;background:rgba(8,12,22,.75);border:2px solid #d9f99d;border-radius:12px;padding:8px 12px;font-size:13px;max-width:290px}
 #gkPanel b{font-family:var(--cond);font-size:22px;color:#d9f99d;letter-spacing:.06em}
 body.replaying #gkPanel{display:none!important}
@@ -287,6 +292,7 @@ body.replaying #touchUI{display:none}
 .tb.sm{width:58px;height:58px}
 .tb[data-a=chapa]{right:96px;bottom:84px}.tb[data-a=trivela]{right:20px;bottom:110px}
 .tb[data-a=slide]{right:176px;bottom:70px}.tb[data-a=dribble]{right:170px;bottom:-2px}
+.tb[data-a=firula]{right:186px;bottom:140px;background:rgba(250,204,21,.32);border-color:#facc15}
 .tb[data-a=jump]{right:42px;bottom:176px}.tb[data-a=sprint]{right:118px;bottom:156px}
 .tb.tog.on{background:rgba(163,230,53,.55);border-color:#a3e635}
 #tTop{position:absolute;top:10px;left:10px;display:flex;gap:6px;flex-wrap:wrap;width:140px}
@@ -637,7 +643,7 @@ FC.util = {
    Mostra a versão no menu e avisa quando existe uma versão
    mais nova publicada (lê version.json do site, sem cache).
    ========================================================= */
-FC.VERSION = { n: '3.0', build: '1796304107', date: '03/12/2026' };
+FC.VERSION = { n: '3.1', build: '1796313676', date: '03/12/2026' };
 FC.Version = (() => {
   const dev = FC.VERSION.build.indexOf('__') === 0;
   let shown = false;
@@ -960,17 +966,17 @@ FC.Tex = (() => {
 
     if (map.surface === 'grass' || map.surface === 'frost') {
       const frost = map.surface === 'frost';
-      const A = frost ? '#5f8a58' : '#2f8a3a', B = frost ? '#55804f' : '#277832';
+      const A = frost ? '#5f8a58' : '#46803f', B = frost ? '#55804f' : '#3a6e35';   // verde menos saturado, faixas de corte mais visíveis
       const stripe = 4;
       for (let i = 0; i * stripe * ppm < w; i++) {
         g.fillStyle = i % 2 ? A : B; g.fillRect(i * stripe * ppm, 0, stripe * ppm + 1, h);
       }
-      speckle(g, w, h, w * h / 60, frost ? ['#6e9866', '#4a7345', '#7aa070'] : ['#3a9a45', '#22702c', '#2c8436', '#44a24c'], 1, 2.5, r);
+      speckle(g, w, h, w * h / 60, frost ? ['#6e9866', '#4a7345', '#7aa070'] : ['#4f8a47', '#31612d', '#3f7639', '#5a9150'], 1, 2.5, r);
       // folhas de grama em traços curtos
       g.globalAlpha = 0.25;
       for (let i = 0; i < w * h / 90; i++) {
         const x = r() * w, y = r() * h;
-        g.strokeStyle = r() < 0.5 ? '#1d5f26' : '#5fb867'; g.lineWidth = 1;
+        g.strokeStyle = r() < 0.5 ? '#2a5527' : '#6c9e5f'; g.lineWidth = 1;
         g.beginPath(); g.moveTo(x, y); g.lineTo(x + r() * 2 - 1, y - 3); g.stroke();
       }
       g.globalAlpha = 1;
@@ -6054,7 +6060,7 @@ FC.Model = (() => {
           roughnessFactor = mix(roughnessFactor, 0.78, clamp(jersey + shorts + socks, 0.0, 1.0));
           roughnessFactor = mix(roughnessFactor, 0.35, boots);`);
     };
-    const key = 'fc-body-' + m.uuid;  // um programa por jogador: cada um com as suas cores
+    const key = 'fc-body-v2';  // todos dividem o mesmo programa; as cores são uniforms de cada material
     m.customProgramCacheKey = () => key;
     return m;
   }
@@ -6216,12 +6222,18 @@ FC.Avatar = (() => {
   const ACT_DUR = { shoot: 0.34, pass: 0.3, flick: 0.46, volley: 0.42, header: 0.32, dribble: 0.26, land: 0.24, throw: 0.5, stumble: 0.7 };
   const ACT_IDS = Object.keys(ACT_DUR);
   const LEG_ACT = { shoot: 1, pass: 1, flick: 1, volley: 1 };
+  const BLOB = {};
   const ALL = []; // avatares criados (para trocar pelo modelo 3D quando ele terminar de carregar)
   class Avatar {
     constructor(profile, opts = {}) {
       this.opts = opts;
       this.root = new THREE.Group();
       this.body = new THREE.Group(); this.root.add(this.body);
+      // sombra de contato no chão (aparece quando as sombras de verdade estão desligadas)
+      if (!BLOB.geo) { BLOB.geo = new THREE.PlaneGeometry(1.1, 1.1); BLOB.geo.rotateX(-Math.PI / 2); }
+      this.blob = new THREE.Mesh(BLOB.geo, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, opacity: 0.6, color: '#000000', polygonOffset: true, polygonOffsetFactor: -1 }));
+      this.blob.renderOrder = 1; this.root.add(this.blob);
+      if (FC.blobTex) { this.blob.material.map = FC.blobTex; this.blob.material.color.set('#ffffff'); }
       this.phase = 0; this.kickT = 0; this.kickPower = 0; this.charge = 0; this.slideBlend = 0; this.airBlend = 0;
       this.build(profile);
       ALL.push(this); if (ALL.length > 64) ALL.splice(0, ALL.length - 64);
@@ -6555,9 +6567,43 @@ FC.Avatar = (() => {
       g.aura.scale.setScalar(1 + Math.sin(this.fxT * 8) * 0.08);
     }
 
+    /* ---------- peso e inércia do corpo ----------
+       Mede a velocidade e a aceleração reais do boneco (vale para mim, bots e
+       jogadores online) e usa para: virar o corpo suavemente para onde ele corre,
+       inclinar para frente ao acelerar, para trás ao frear e para dentro da curva. */
+    bodyDynamics(dt, a) {
+      const rp = this.root.position, U = FC.util;
+      if (!this._pp) { this._pp = rp.clone(); this._vs = new THREE.Vector3(); this._ac = new THREE.Vector3(); this.visOff = 0; this.leanF = 0; this.leanR = 0; }
+      if (dt > 0) {
+        const vx = (rp.x - this._pp.x) / dt, vz = (rp.z - this._pp.z) / dt;
+        if (Math.hypot(vx, vz) > 25) { this._vs.set(0, 0, 0); this._ac.set(0, 0, 0); }   // teleporte (recomeço)
+        else {
+          const k = Math.min(1, dt * 12), ax = (vx - this._vs.x) / Math.max(dt, 1 / 120), az = (vz - this._vs.z) / Math.max(dt, 1 / 120);
+          this._vs.x += (vx - this._vs.x) * k; this._vs.z += (vz - this._vs.z) * k;
+          const ka = Math.min(1, dt * 5);
+          this._ac.x += (U.clamp(ax * k, -40, 40) - this._ac.x) * ka; this._ac.z += (U.clamp(az * k, -40, 40) - this._ac.z) * ka;
+        }
+        this._pp.copy(rp);
+      }
+      const yaw = this.root.rotation.y, vs = this._vs, spd = Math.hypot(vs.x, vs.z);
+      // corpo vira para onde está correndo (com a bola, chutando ou de goleiro fica de frente para a mira)
+      let want = 0;
+      const free = !a.ball && !((a.charge || 0) > 0.02) && !this.act && !a.gk && !a.hold && !a.dive && !this.celeb && !a.slide && !this.fp;
+      if (free && spd > 1.4) { const d = U.angDiff(yaw, Math.atan2(-vs.x, -vs.z)); if (Math.abs(d) < 2.2) want = U.clamp(d, -1.4, 1.4) * Math.min(1, (spd - 1.4) / 2.2); }
+      this.visOff += (want - this.visOff) * Math.min(1, dt * 6);
+      const vy = yaw + this.visOff; this.root.rotation.y = vy;
+      // aceleração no referencial do corpo
+      const fx = -Math.sin(vy), fz = -Math.cos(vy), ac = this._ac;
+      const accF = ac.x * fx + ac.z * fz, accR = ac.x * -fz + ac.z * fx;
+      const kl = Math.min(1, dt * 6);
+      this.leanF += (U.clamp(accF * 0.011, -0.14, 0.16) - this.leanF) * kl;
+      this.leanR += (U.clamp(accR * 0.012, -0.2, 0.2) - this.leanR) * kl;
+      if (a.gk || a.dive || a.slide || this.celeb) { this.leanF *= 0.8; this.leanR *= 0.8; }
+    }
+
     /* ---------- comemorações ---------- */
     celebrate(id) { this.celeb = { id, t: 0 }; }
-    stopCeleb() { if (!this.celeb) return; this.celeb = null; this.body.rotation.y = 0; this.hips.rotation.z = 0; this.head.rotation.y = 0; this.torso.rotation.z = 0; }
+    stopCeleb() { if (!this.celeb) return; this.celeb = null; this.body.rotation.set(0, 0, 0); this.body.position.y = 0; this.hips.rotation.set(0, 0, 0); this.head.rotation.set(0, 0, 0); this.torso.rotation.set(0, 0, 0); }
     applyCeleb(dt) {
       const c = this.celeb; c.t += dt; const t = c.t;
       const [L, R] = this.legs, A0 = this.arms[0], A1 = this.arms[1], B = this.body, J = this.j;
@@ -6654,7 +6700,7 @@ FC.Avatar = (() => {
     setTag(p, teamColor) {
       if (this.tag) this.root.remove(this.tag);
       const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: FC.Tex.nameTag(p.name, p.number, teamColor), depthTest: true, transparent: true }));
-      sp.scale.set(1.2, 0.3, 1); sp.position.y = 2.15; this.root.add(sp); this.tag = sp;
+      sp.scale.set(0.84, 0.21, 1); sp.position.y = 2.12; this.root.add(sp); this.tag = sp;
       if (this.ring) this.root.remove(this.ring);
       const ring = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.5, 32), new THREE.MeshBasicMaterial({ color: teamColor, transparent: true, opacity: 0.75, depthWrite: false }));
       ring.rotation.x = -Math.PI / 2; ring.position.y = 0.02; this.root.add(ring); this.ring = ring;
@@ -6675,6 +6721,14 @@ FC.Avatar = (() => {
     /* a: { speed, charge(0..1), slide(bool), air(bool), dribble(bool), pitch } */
     animate(dt, a) {
       this.lastA = a;
+      if (this.tag && FC.camera) { const c = FC.camera.position, r = this.root.position; this.tag.visible = Math.hypot(c.x - r.x, c.z - r.z) > 3.4; }   // nome some de perto: não tapa a visão
+      this.bodyDynamics(dt, a);
+      if (this.blob) {
+        if (!this.blob.material.map && FC.blobTex) { this.blob.material.map = FC.blobTex; this.blob.material.color.set('#ffffff'); this.blob.material.needsUpdate = true; }
+        const hy = this.root.position.y; this.blob.position.y = -hy + 0.014;
+        this.blob.visible = !!FC.blobTex && !(FC._renderer && FC._renderer.shadowMap.enabled) && this.root.visible;
+        this.blob.material.opacity = Math.max(0.15, 0.65 - hy * 0.25);
+      }
       const sp0 = a.speed || 0, runAmt = Math.min(1, sp0 / 7.4);
       const sp = Math.max(sp0, Math.min(2.5, Math.abs(a.turn || 0) * 1.1)); // girar parado também dá passinhos
       this.phase += dt * (4 + sp * 1.35);
@@ -6808,8 +6862,8 @@ FC.Avatar = (() => {
       // no modelo 3D a animação já balança e inclina o corpo: aqui só um toque a mais
       const m3 = this.m3d ? 1 : 0;
       this.body.position.y = damp('by', bob * (1 - m3) - sb * 0.45 + X.by, 0.5);
-      this.body.rotation.x = damp('bx', -runAmt * (m3 ? 0.04 : 0.16) + sb * 0.95 + this.charge * 0.08 + X.bx, kB);
-      this.body.rotation.z = damp('bz', -turn * 0.06 * (0.3 + runAmt) + X.bz, kB);
+      this.body.rotation.x = damp('bx', -runAmt * (m3 ? 0.07 : 0.16) - (this.leanF || 0) + sb * 0.95 + this.charge * 0.08 + X.bx, kB);
+      this.body.rotation.z = damp('bz', -turn * 0.04 * (0.3 + runAmt) - (this.leanR || 0) + X.bz, kB);
       this.hips.rotation.y = damp('hy', Math.sin(ph) * 0.18 * runAmt);
       this.torso.rotation.y = damp('ty', -Math.sin(ph) * 0.14 * runAmt - this.charge * 0.3 + X.ty, kick ? kFast : kB);
       this.torso.rotation.x = damp('tx', 0.02 * breath * idle + 0.05 * runAmt + X.tx, kB);
@@ -7172,7 +7226,7 @@ FC.Input = (() => {
       sprint: k('ShiftLeft') || k('ShiftRight'),
       shoot: mouse.l || mouse.tl || k('KeyJ'), pass: mouse.r || mouse.tr || k('KeyK'),
       chapa: k('KeyQ'), trivela: k('KeyE'),
-      jump: k('Space'), slide: k('KeyC'), dribble: k('KeyF'), cam: k('KeyV'),
+      jump: k('Space'), slide: k('KeyC'), dribble: k('KeyF'), cam: k('KeyV'), firula: k('KeyX'),
       reset: k('KeyR'), score: k('Tab'), music: k('KeyM'), pause: k('Escape') || k('KeyP'),
       enter: k('Enter') || k('NumpadEnter'),
       item1: k('Digit1') || k('Numpad1') || k('KeyG'), item2: k('Digit2') || k('Numpad2') || k('KeyH'), item3: k('Digit3') || k('Numpad3'),
@@ -7202,6 +7256,7 @@ FC.Input = (() => {
       a.slide = a.slide || b(1);
       a.dribble = a.dribble || b(2);
       a.cam = a.cam || b(3);
+      a.firula = a.firula || b(11);          // R3 (apertar o analógico direito)
       a.chapa = a.chapa || b(4);
       a.trivela = a.trivela || b(5);
       a.pass = a.pass || b(6);
@@ -7218,7 +7273,7 @@ FC.Input = (() => {
     if (FC.Touch && enabled) FC.Touch.apply(a, dt, settings.sens);
     // bordas (apertou neste quadro)
     a.pressed = {};
-    for (const n of ['jump', 'slide', 'dribble', 'cam', 'reset', 'music', 'pause', 'shoot', 'pass', 'item1', 'item2', 'item3', 'chapa', 'trivela', 'enter']) {
+    for (const n of ['jump', 'slide', 'dribble', 'firula', 'cam', 'reset', 'music', 'pause', 'shoot', 'pass', 'item1', 'item2', 'item3', 'chapa', 'trivela', 'enter']) {
       a.pressed[n] = a[n] && !prev[n]; a.released = a.released || {}; a.released[n] = !a[n] && prev[n]; prev[n] = a[n];
     }
     if (!enabled) { a.moveX = a.moveY = a.lookDX = a.lookDY = 0; }
@@ -7286,6 +7341,11 @@ FC.Player = (() => {
 
       // movimento
       for (const k of ['stunT', 'freezeT', 'slipT', 'boostT', 'magnetT', 'dashT']) this[k] = Math.max(0, this[k] - dt);
+      this.diveT = Math.max(0, (this.diveT || 0) - dt);   // o mergulho sempre acaba (mesmo saindo da área)
+      this.firulaCD = Math.max(0, (this.firulaCD || 0) - dt); this.oleT = Math.max(0, (this.oleT || 0) - dt); this.superShot = Math.max(0, (this.superShot || 0) - dt);
+      this.tackleCD = Math.max(0, (this.tackleCD || 0) - dt); this.poke = Math.max(0, (this.poke || 0) - dt);
+      this.updateFirula(dt);
+      if (!this.isKeeper && !this.gkHold && this.diveT > 0.25) this.diveT = 0.25;
       const locked = this.freezeT > 0 || this.stunT > 0;
       const wish = new V3().addScaledVector(r, inp.moveX).addScaledVector(f, inp.moveY);
       if (wish.lengthSq() > 1) wish.normalize();
@@ -7307,16 +7367,26 @@ FC.Player = (() => {
         this.slideT -= dt;
         const k = Math.max(0, this.slideT / 0.65);
         this.vel.x = this.slideDir.x * (2 + 8 * k); this.vel.z = this.slideDir.z * (2 + 8 * k);
-        if (this.slideT <= 0) this.slideCD = 0.45;
+        if (this.slideT <= 0) this.slideCD = 1.1;   // carrinho tem recarga: não dá para emendar
       } else {
         const grip = this.slipT > 0 ? 0.12 : 1;
-        const acc = C.ACCEL * surf.grip * grip * (this.onGround ? 1 : (this.jetT > 0 ? 0.6 : 0.25)) * dt;
+        let accMul = 1;   // peso: mudar de direção correndo custa mais; soltar o direcional desliza um pouco
+        if (this.onGround) {
+          const wl = Math.hypot(wish.x, wish.z);
+          if (wl < 0.05) accMul = 0.72;
+          else if (hSpeed > 4.2) { const cos = (wish.x * this.vel.x + wish.z * this.vel.z) / (wl * hSpeed); accMul = cos < -0.2 ? 0.55 : cos < 0.55 ? 0.72 : 1; }
+        }
+        const acc = C.ACCEL * accMul * surf.grip * grip * (this.onGround ? 1 : (this.jetT > 0 ? 0.6 : 0.25)) * dt;
         if (this.slipT > 0 && this.onGround) { this.yaw += Math.sin(this.time * 9) * 1.4 * dt; }
         const dvx = wish.x * target - this.vel.x, dvz = wish.z * target - this.vel.z, dl = Math.hypot(dvx, dvz);
         if (dl > 0) { const m = Math.min(dl, acc); this.vel.x += dvx / dl * m; this.vel.z += dvz / dl * m; }
         // carrinho
         if (inp.pressed.slide && this.onGround && this.slideCD <= 0 && hSpeed > 2.2) {
           this.slideT = 0.65; this.slideDir.set(this.vel.x, 0, this.vel.z).normalize(); this.cancelCharge();
+        } else if (inp.pressed.slide && this.onGround && hSpeed <= 2.2 && !this.hasBall) {
+          // BOTE: parado ou andando devagar, estica a perna para frente e tenta tirar a bola
+          if (this.tackleCD > 0) FC.UI.mini('Bote recarregando…', 500);
+          else { this.tackleCD = 1.0; this.poke = 0.28; this.vel.addScaledVector(f, 5.2); this.cancelCharge(); this.avatar.play('pass', 0.55); FC.Audio.whoosh(); }
         }
       }
       // pulo
@@ -7435,6 +7505,7 @@ FC.Player = (() => {
       const bp = ball.pos, rel = new V3(bp.x - this.pos.x, 0, bp.z - this.pos.z), dist = rel.length();
       const hs = Math.hypot(this.vel.x, this.vel.z);
       const footY = bp.y - this.pos.y;
+      this.lastBallRef = ball; this.lastBallDist = dist;
 
       // CARRINHO: tira a bola de quem estiver com ela e deixa ela na sua frente
       if (this.slideT > 0 && !this.tackleWon && dist < 1.35 && footY < 0.8) {
@@ -7452,6 +7523,19 @@ FC.Player = (() => {
         this.tackleWon = false;
         if (dist < 2.8 && footY < 0.8) { this.hasBall = true; this.sendT = 0; this.ballTarget = null; }
       }
+      // bote acertou a bola: rouba (se alguém estava com ela) e domina
+      if (this.poke > 0 && dist < 1.55 && footY < 0.8 && !this.hasBall) {
+        const ahead = (rel.x * f.x + rel.z * f.z) / Math.max(0.01, dist);
+        if (ahead > 0.35) {
+          this.poke = 0;
+          const stole = this.onSteal ? this.onSteal(ball) : false;
+          ball.vel.set(this.vel.x * 0.5, 0, this.vel.z * 0.5); ball.lastTouch = 'me';
+          this.hasBall = true; this.touchCD = 0; this.ballTarget = null; this.sendT = 0;
+          FC.Audio.touch(); FC.UI.mini(stole ? 'Bote certeiro! Roubou a bola' : 'Bote!', 1000);
+          if (this.onHit) this.onHit(ball, true);
+          return;
+        }
+      }
       // cabeceio
       const headRel = bp.y - (this.pos.y + 1.7);
       if (this.headCD <= 0 && (this.chapeuT || 0) < 0.9 && Math.abs(headRel) < 0.32 && dist < 0.55) {
@@ -7466,7 +7550,7 @@ FC.Player = (() => {
       if (this.hasBall) {
         // perde a posse: bola foi tomada/afastada, rival colado nela, pulo alto, carrinho, item
         const rival = this.rivalDist !== undefined ? this.rivalDist : 99;
-        this.contest = rival < 0.6 && rival < myBallDist ? (this.contest || 0) + dt : 0;
+        this.contest = rival < 0.6 && rival < myBallDist && !this.fir ? (this.contest || 0) + dt : 0;
         const off = this.ballTarget ? Math.hypot(ball.pos.x - this.ballTarget.x, ball.pos.z - this.ballTarget.z) : 0;
         if (off > 1.3 || footY > 0.9 || this.slideT > 0 || this.contest > 0.25) {
           this.hasBall = false; this.touchCD = this.contest > 0.25 ? 0.7 : 0.25; this.contest = 0;
@@ -7491,6 +7575,22 @@ FC.Player = (() => {
         const reach = inp.dribble ? base : (inp.sprint && hs > 4 ? base + 0.25 : base + 0.05);
         const sway = Math.sin(this.avatar.phase) * 0.06 * Math.min(1, hs / 5);
         const target = this.pos.clone().addScaledVector(f, reach).addScaledVector(r, 0.08 + sway);
+        // FIRULAS: X (ou R3) + direção · frente = carretilha, lado = elástico, trás = puxada
+        if (inp.pressed.firula && !this.chargeType && !this.isKeeper && !this.fir) {
+          if (this.firulaCD > 0) FC.UI.mini('Firula recarregando…', 600);
+          else { const kind = this.startFirula(ball, f, r, inp, hs); if (kind === 'carretilha') return; }
+        }
+        if (this.fir) {
+          const F = this.fir, u = Math.min(1, F.t / F.d), ease = v => v * v * (3 - 2 * v);
+          if (F.kind === 'elastico') {
+            // a bola vai para fora com a parte de fora do pé e volta com a de dentro, rápido
+            const lat = u < 0.35 ? -F.side * 0.32 * (u / 0.35) : -F.side * 0.32 + F.side * 1.0 * ease((u - 0.35) / 0.65);
+            target.copy(this.pos).addScaledVector(f, base - 0.05).addScaledVector(r, lat);
+          } else if (F.kind === 'puxada') {
+            // sola na bola: puxa para trás e gira o corpo
+            target.copy(this.pos).addScaledVector(F.f0, FC.util.lerp(base, -base, ease(u)));
+          }
+        }
         // FLICK (Q / LB com a bola no pé): levanta a bola com o seu embalo — correndo ela vai na sua frente
         if (inp.pressed.chapa && !this.chargeType && !this.isKeeper) { this.flick(ball, f); return; }
         // drible rápido (toque em F): joga a bola para o lado e solta a posse um instante
@@ -7522,6 +7622,60 @@ FC.Player = (() => {
       if (!(this.flickT > 0) && !(this.chapeuT > 1.6) && ball.collidePlayer(this.pos.x, this.pos.z, this.pos.y, this.vel.x, this.vel.z) && this.bodyCD <= 0 && before.distanceTo(ball.vel) > 1.2) {
         this.bodyCD = 0.12; this.lastHitAt = this.time;
         if (this.onHit) this.onHit(ball);
+      }
+    }
+
+    /* ---------- FIRULAS (dribles de rua) ---------- */
+    startFirula(ball, f, r, inp, hs) {
+      const foe = this.nearFoe !== undefined ? this.nearFoe : 99;
+      this.firulaCD = 0.85;
+      this.ole = { t: 0, near: foe < 2.8, d0: foe };
+      let kind;
+      if (inp.moveY < -0.4) kind = 'puxada';
+      else if (Math.abs(inp.moveX) > 0.4) kind = 'elastico';
+      else kind = 'carretilha';
+      this.ole.kind = kind;
+      FC.Audio.whoosh();
+      if (kind === 'carretilha') {
+        // lambreta: a bola sobe pelas costas e passa por cima da cabeça, caindo na sua frente
+        const v = f.clone().multiplyScalar(hs * 0.95 + 2.7); v.y = 6.5;
+        ball.pos.copy(this.pos).addScaledVector(f, 0.1); ball.pos.y = C.BALL_R + 0.12;
+        this.hasBall = false; this.touchCD = 0.6; this.chapeuT = 1.9; this.flickT = 0;
+        this.applyHit(ball, v, new V3(), 0.15, true);
+        this.avatar.play('flick', 0.75);
+        FC.UI.mini('Carretilha!', 900);
+      } else if (kind === 'elastico') {
+        this.fir = { kind, t: 0, d: 0.36, side: inp.moveX > 0 ? 1 : -1, r: r.clone() };
+        this.avatar.play('dribble', 0.55, this.fir.side);
+        FC.UI.mini('Elástico!', 900);
+      } else {
+        this.fir = { kind, t: 0, d: 0.42, f0: f.clone(), turned: 0 };
+        this.vel.multiplyScalar(0.15);
+        this.avatar.play('flick', 0.3);
+        FC.UI.mini('Puxada!', 900);
+      }
+      return kind;
+    }
+    updateFirula(dt) {
+      const F = this.fir;
+      if (F) {
+        F.t += dt; const u = F.t / F.d;
+        if (F.kind === 'elastico' && u > 0.42 && !F.kicked) { F.kicked = true; this.vel.addScaledVector(F.r, F.side * 5.4); }
+        if (F.kind === 'puxada' && u > 0.3) {             // gira 180° na segunda metade
+          const want = Math.PI * Math.min(1, (u - 0.3) / 0.7), step = want - F.turned;
+          this.yaw += step; F.turned = want; this.vel.multiplyScalar(Math.exp(-6 * dt));
+        }
+        if (u >= 1 || !this.hasBall) this.fir = null;
+      }
+      // "Olé!": firula feita perto de um rival e a bola continua sua um instante depois
+      const O = this.ole;
+      if (O) {
+        O.t += dt;
+        if (O.t > 0.95) {
+          this.ole = null;
+          const mine = this.hasBall || (this.lastBallRef && this.lastBallRef.lastTouch === 'me' && this.lastBallDist < 3.2);
+          if (O.near && mine && (this.nearFoe === undefined || this.nearFoe > 0.9)) this.onOle && this.onOle(O.kind);
+        }
       }
     }
 
@@ -7562,12 +7716,11 @@ FC.Player = (() => {
     /* ---------- GOLEIRO (humano) ---------- */
     keeperStep(dt, inp, ball, f, r) {
       this.gkCD = Math.max(0, (this.gkCD || 0) - dt);
-      this.diveT = Math.max(0, (this.diveT || 0) - dt);
       // mergulho: Q = esquerda, E = direita (LB / RB no controle)
       if (!this.gkHold && this.diveT <= 0 && this.onGround && (inp.pressed.chapa || inp.pressed.trivela)) {
         const dir = inp.pressed.chapa ? -1 : 1;
         this.diveT = 0.7; this.diveDir = dir;
-        this.vel.copy(r).multiplyScalar(dir * 7.6).addScaledVector(f, 0.8); this.vel.y = 2.6 + Math.max(0, this.pitch) * 3; this.onGround = false;
+        this.vel.copy(r).multiplyScalar(dir * 7.6).addScaledVector(f, 0.8 + inp.moveY * 3.2); this.vel.y = 2.6 + Math.max(0, this.pitch) * 3 + (inp.jump ? 1.2 : 0); this.onGround = false;   // W/S: mergulho na diagonal · olhar para cima: mais alto
         this.cancelCharge(); FC.Audio.whoosh();
         return true;
       }
@@ -7668,7 +7821,7 @@ FC.Player = (() => {
         el = this.pitch > 0.22 ? clamp(this.pitch * 0.9 + 0.22, 0.3, 1.0) : 0.02;
       }
       // imprecisão quando a bola não está "no pé"
-      const err = (1 - quality) * 0.18 + p * p * 0.025;
+      const err = ((1 - quality) * 0.18 + p * p * 0.025) * (this.oleT > 0 && k.type === 'shoot' ? 0.35 : 1);
       const yawErr = (Math.random() - 0.5) * err, elErr = (Math.random() - 0.5) * err * 0.7;
       let dir = f.clone().applyAxisAngle(UP, yawErr);
       // PASSE INTELIGENTE: rasteiro procura o companheiro mais bem posicionado na direção em que você mira
@@ -7690,6 +7843,8 @@ FC.Player = (() => {
           if (best.m.onPass) best.m.onPass(best.d2 / speed + 0.9);
         }
       }
+      if (k.type === 'shoot' && this.superShot > 0) { speed = Math.min(44, Math.max(speed, 20) * 1.5); this.superShot = 0; FC.UI.mini('SUPERCHUTE!', 1000); FC.juice && FC.juice('shot', 1); }
+      if (k.type === 'shoot' && this.oleT > 0) { speed *= 1.15; this.oleT = 0; FC.UI.mini('Chute turbinado pelo Olé!', 1000); }
       const e2 = el + elErr;
       const v = dir.multiplyScalar(Math.cos(e2) * speed); v.y = Math.sin(e2) * speed;
       v.x += this.vel.x * 0.25; v.z += this.vel.z * 0.25;
@@ -7711,6 +7866,7 @@ FC.Player = (() => {
       if (soft) FC.Audio.touch(); else FC.Audio.kick(power);
       if (!soft) FC.Input.rumble(0.25 + power * 0.6, 90 + power * 90);
       if (!soft && power > 0.55 && FC.juice) FC.juice('shot', power);
+      if (!soft && power > 0.45 && FC.FX) FC.FX.burst(ball.pos, Math.round(6 + power * 14), ['#e7f5dc', '#a3c98f', '#ffffff'], 2.5 + power * 3, 1.2, 0.05, 0.45, 9);   // tufos de grama/poeira no impacto
       if (!soft && type === 'shoot' && power > 0.6 && FC.Commentary) FC.Commentary.say('shot');
       if (this.onHit) this.onHit(ball);
     }
@@ -7721,13 +7877,16 @@ FC.Player = (() => {
       const slideDrop = this.slideT > 0 ? 0.95 : this.stunT > 0 ? 1.2 : this.diveT > 0 ? 0.9 : 0;
       this.eyeDrop = lerp(this.eyeDrop || 0, slideDrop, Math.min(1, dt * 12));
       cam.rotation.order = 'YXZ';
+      const celOn = this.celebT > 0; if (celOn !== this._celCls) { this._celCls = celOn; document.body.classList.toggle('celebrating', celOn); }
       if (this.celebT > 0) {
         // câmera de frente para a comemoração
         const f = this.forward(new V3()), t = 3.5 - this.celebT;
         const ang = Math.sin(t * 0.6) * 0.5;
         const dir = f.clone().applyAxisAngle(new V3(0, 1, 0), ang);
-        cam.position.set(this.pos.x, this.pos.y + 1.45, this.pos.z).addScaledVector(dir, 3.3);
-        cam.lookAt(this.pos.x, this.pos.y + 1.0, this.pos.z);
+        // acompanha a altura do corpo (de joelhos, deitado fazendo flexão, pulando)
+        const by = this.avatar.body.position.y;
+        cam.position.set(this.pos.x, this.pos.y + 1.45 + by * 0.7, this.pos.z).addScaledVector(dir, 3.3);
+        cam.lookAt(this.pos.x, this.pos.y + 0.95 + by, this.pos.z);
         return;
       }
       if (!this.thirdPerson) {
@@ -7740,7 +7899,7 @@ FC.Player = (() => {
         const back = new V3(Math.sin(this.yaw) * Math.cos(this.pitch), -Math.sin(this.pitch), Math.cos(this.yaw) * Math.cos(this.pitch));
         cam.position.set(this.pos.x, this.pos.y + 1.7, this.pos.z).addScaledVector(back, 3.4);
         cam.position.y = Math.max(0.3, cam.position.y + 0.4);
-        cam.rotation.set(this.pitch - 0.1, this.yaw, 0);
+        cam.rotation.set(this.pitch - 0.1, this.yaw, 0); this.camRoll = 0;
       }
       // FOV aumenta levemente na corrida
       const fov = 78 + Math.min(1, hs / 7.4) * 6;
@@ -7942,7 +8101,9 @@ FC.Caos = (() => {
     magnet:  { name: 'Ímã',            color: '#e11d48', w: 10, tip: 'a bola gruda em você' },
     oil:     { name: 'Óleo',           color: '#334155', w: 11, tip: 'quem pisar escorrega' },
     energy:  { name: 'Energético',     color: '#84cc16', w: 11, tip: 'corre muito mais' },
-    wall:    { name: 'Barreira',       color: '#f97316', w: 10, tip: 'parede na frente' }
+    wall:    { name: 'Barreira',       color: '#f97316', w: 10, tip: 'parede na frente' },
+    super:   { name: 'Superchute',     color: '#a855f7', w: 10, tip: 'o próximo chute sai de fogo' },
+    pad:     { name: 'Mola',           color: '#facc15', w: 9,  tip: 'armadilha que lança quem pisar (e a bola)' }
   };
   const ITEM_IDS = Object.keys(ITEMS);
 
@@ -8137,9 +8298,10 @@ FC.Caos = (() => {
         lineVfx(e, end, '#d6a46b', 0.35); send({ k: 'vfx', type: 'line', p: e.toArray(), e: end.toArray(), c: '#d6a46b' });
         break;
       }
-      case 'oil': case 'wall': {
-        const p = id === 'oil' ? me.pos.clone().addScaledVector(f, -1.2) : me.pos.clone().addScaledVector(f, 2.6);
-        const msg = { k: 'obj', type: id, id: myKey() + ':' + (objSeq++), p: [p.x, 0, p.z], yaw: me.yaw, ttl: id === 'oil' ? 14 : 11 };
+      case 'super': me.superShot = 12; FC.Audio.pickup(); FC.UI.mini('Superchute pronto: o próximo chute sai de fogo!', 1800); break;
+      case 'oil': case 'wall': case 'pad': {
+        const p = id === 'oil' ? me.pos.clone().addScaledVector(f, -1.2) : me.pos.clone().addScaledVector(f, id === 'pad' ? 2.4 : 2.6);
+        const msg = { k: 'obj', type: id, id: myKey() + ':' + (objSeq++), p: [p.x, 0, p.z], yaw: me.yaw, ttl: id === 'oil' ? 14 : id === 'pad' ? 16 : 11 };
         spawnObj(msg); send(msg); FC.Audio.drop();
         break;
       }
@@ -8208,7 +8370,10 @@ FC.Caos = (() => {
     if (objects.has(m.id)) return;
     const p = new V3().fromArray(m.p);
     let mesh;
-    if (m.type === 'oil') {
+    if (m.type === 'pad') {
+      mesh = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.15, 0.12, 28), new THREE.MeshStandardMaterial({ color: '#facc15', emissive: '#a16207', emissiveIntensity: 0.6, roughness: 0.4, transparent: true, opacity: 0.95 }));
+      mesh.position.set(p.x, 0.06, p.z); mesh.receiveShadow = true;
+    } else if (m.type === 'oil') {
       mesh = new THREE.Mesh(new THREE.CircleGeometry(2.3, 28), new THREE.MeshStandardMaterial({ color: '#0b0f17', roughness: 0.05, metalness: 0.6, transparent: true, opacity: 0.88 }));
       mesh.rotation.x = -Math.PI / 2; mesh.position.set(p.x, 0.025, p.z); mesh.receiveShadow = true;
     } else {
@@ -8236,13 +8401,25 @@ FC.Caos = (() => {
     return true;
   }
   function updateObjs(dt) {
-    const me = G.me;
+    const me = G.me; me.padCD = Math.max(0, (me.padCD || 0) - dt);
     for (const [id, o] of objects) {
       o.ttl -= dt;
       if (o.type === 'wall') { o.grow = Math.min(1, o.grow + dt * 6); o.mesh.scale.y = o.ttl < 0.4 ? Math.max(0.01, o.ttl / 0.4) : o.grow; }
+      else if (o.type === 'pad') { o.mesh.material.opacity = Math.min(0.95, o.ttl / 2); o.mesh.scale.y = 1 + Math.max(0, (o.kick || 0)) * 3; o.kick = Math.max(0, (o.kick || 0) - dt * 4); }
       else o.mesh.material.opacity = Math.min(0.88, o.ttl / 2);
       if (o.ttl <= 0) { scene.remove(o.mesh); o.mesh.geometry.dispose(); objects.delete(id); continue; }
-      if (o.type === 'oil') {
+      if (o.type === 'pad') {
+        // mola: quem pisa voa para frente e para cima; a bola também quica alto
+        if (me.pos.y < 0.35 && Math.hypot(me.pos.x - o.pos.x, me.pos.z - o.pos.z) < 1.1 && !(me.padCD > 0)) {
+          me.vel.y = 11; me.onGround = false; me.padCD = 0.8; o.kick = 1; FC.Audio.launch();
+        }
+        const bp = G.ball.pos;
+        if (FC.Net.mode !== 'client' && bp.y < 0.5 && Math.hypot(bp.x - o.pos.x, bp.z - o.pos.z) < 1.15 && !(o.ballCD > 0)) {
+          G.ball.vel.y = 12; G.ball.vel.x *= 1.1; G.ball.vel.z *= 1.1; o.ballCD = 0.6; o.kick = 1; FC.Audio.launch();
+          G.ball.events.push(['wall', 10]);
+        }
+        o.ballCD = Math.max(0, (o.ballCD || 0) - dt);
+      } else if (o.type === 'oil') {
         if (me.pos.y < 0.3 && Math.hypot(me.pos.x - o.pos.x, me.pos.z - o.pos.z) < 2.2) { if (!(me.slipT > 0.2)) FC.Audio.slip(); me.slipT = 1.4; }
       } else {
         wallPush(o, me.pos, me.vel, FC.CONST.PLAYER_R, 0);
@@ -8364,6 +8541,7 @@ FC.Caos = (() => {
     equip, setEnabled(v) { enabled = v; slots[0] = slots[1] = null; equipped = -1; if (!v) { clearWorld(); FC.UI.frost(0); } renderSlots(); },
     get enabled() { return enabled; },
     // atalhos de teste / depuração no console
+    grantRandom() { if (!enabled) return false; const free = slots.indexOf(null); if (free < 0) return false; slots[free] = roll(); renderSlots(); FC.Audio.pickup(); return true; },
     _give(id) { slots[0] = id; equipped = 0; renderSlots(); }, _box0: () => boxes[0] && boxes[0].mesh.visible, _dummies: () => dummies, _objs: () => objects.size,
     onMap, update, clear: () => { clearWorld(); slots[0] = slots[1] = null; equipped = -1; renderSlots(); }
   };
@@ -9162,7 +9340,7 @@ FC.Replay = (() => {
     const f = { t: time, b: [m.position.x, m.position.y, m.position.z, q.x, q.y, q.z, q.w], a: {} };
     for (const [key, av] of actors(g)) {
       const r = av.root, A = av.lastA || {};
-      f.a[key] = [r.position.x, r.position.y, r.position.z, r.rotation.y, A.speed || 0, A.charge || 0, A.slide ? 1 : 0, A.air ? 1 : 0, av.kickT || 0, av.kickPower || 0, av.actState ? av.actState() : null, A.gk ? 1 : 0, A.hold ? 1 : 0, A.dive || 0];
+      f.a[key] = [r.position.x, r.position.y, r.position.z, r.rotation.y - (av.visOff || 0), A.speed || 0, A.charge || 0, A.slide ? 1 : 0, A.air ? 1 : 0, av.kickT || 0, av.kickPower || 0, av.actState ? av.actState() : null, A.gk ? 1 : 0, A.hold ? 1 : 0, A.dive || 0];
     }
     frames.push(f);
     while (frames.length && frames[0].t < time - KEEP) frames.shift();
@@ -9223,6 +9401,134 @@ FC.Replay = (() => {
   }
 
   return { record, start, update, stop: finish, get playing() { return playing; }, clear() { frames = []; }, _dbg: () => ({ pt, t0, t1, n: frames.length }) };
+})();
+
+</script>
+<script>
+/* ---- js/fx.js ---- */
+/* =========================================================
+   FUT CHILL — fx.js
+   Partículas com "object pooling": UM único objeto Points com
+   2000 partículas criado no começo. Gol, impacto, poeira e
+   "Olé!" só reaproveitam partículas livres — nada de criar
+   geometria, material ou luz no meio do jogo (era isso que
+   fazia o jogo engasgar na comemoração).
+   ========================================================= */
+FC.FX = (() => {
+  const MAX = 2000;
+  let pts = null, geo = null, mat = null, scene = null, bolt = null, head = 0, alive = 0;
+  const pos = new Float32Array(MAX * 3), col = new Float32Array(MAX * 3), alpha = new Float32Array(MAX), size = new Float32Array(MAX), shape = new Float32Array(MAX);
+  const vel = new Float32Array(MAX * 3), life = new Float32Array(MAX), maxLife = new Float32Array(MAX), grav = new Float32Array(MAX), drag = new Float32Array(MAX), baseSize = new Float32Array(MAX);
+  const tmpC = new THREE.Color();
+  const colorCache = new Map();
+  const C = c => { let v = colorCache.get(c); if (!v) { v = new THREE.Color(c); colorCache.set(c, v); } return v; };
+
+  function create() {
+    geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage));
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3).setUsage(THREE.DynamicDrawUsage));
+    geo.setAttribute('alpha', new THREE.BufferAttribute(alpha, 1).setUsage(THREE.DynamicDrawUsage));
+    geo.setAttribute('psize', new THREE.BufferAttribute(size, 1).setUsage(THREE.DynamicDrawUsage));
+    geo.setAttribute('shape', new THREE.BufferAttribute(shape, 1).setUsage(THREE.DynamicDrawUsage));
+    mat = new THREE.ShaderMaterial({
+      uniforms: { uH: { value: 800 } },
+      vertexShader: `attribute float alpha; attribute float psize; attribute float shape; attribute vec3 color;
+        varying float vA; varying float vS; varying vec3 vC;
+        uniform float uH;
+        void main(){ vA = alpha; vS = shape; vC = color;
+          vec4 mv = modelViewMatrix * vec4(position, 1.0);
+          gl_Position = projectionMatrix * mv;
+          gl_PointSize = alpha > 0.0 ? clamp(psize * uH * 0.5 / max(0.1, -mv.z), 1.0, 96.0) : 0.0; }`,
+      fragmentShader: `varying float vA; varying float vS; varying vec3 vC;
+        void main(){ vec2 p = gl_PointCoord * 2.0 - 1.0; float a = 1.0;
+          if (vS < 0.5) { a = smoothstep(1.0, 0.55, length(p)); }               // ponto/faísca
+          else if (vS < 1.5) { a = step(abs(p.y), 0.45) * step(abs(p.x), 0.9); } // confete (retângulo)
+          else { vec2 q = vec2(p.x, -p.y + 0.25); float h = pow(q.x*q.x + q.y*q.y - 0.35, 3.0) - q.x*q.x*q.y*q.y*q.y; a = step(h, 0.0); } // coração
+          if (a * vA < 0.02) discard;
+          gl_FragColor = vec4(vC, a * vA); }`,
+      transparent: true, depthWrite: false
+    });
+    pts = new THREE.Points(geo, mat); pts.frustumCulled = false; pts.renderOrder = 5;
+    // raio (comemoração): linha fixa reaproveitada
+    const bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(13 * 3), 3).setUsage(THREE.DynamicDrawUsage));
+    bolt = new THREE.Line(bg, new THREE.LineBasicMaterial({ color: '#e0f2fe', transparent: true, opacity: 0 }));
+    bolt.frustumCulled = false; bolt.visible = false; bolt.userData = { t: 0, life: 0 };
+  }
+
+  function attach(sc) {
+    if (!pts) create();
+    if (scene === sc) return;
+    if (scene) { scene.remove(pts); scene.remove(bolt); }
+    scene = sc; sc.add(pts); sc.add(bolt);
+    clear();
+  }
+  function clear() { alpha.fill(0); life.fill(0); alive = 0; if (geo) geo.attributes.alpha.needsUpdate = true; if (bolt) bolt.visible = false; }
+
+  // dispara n partículas a partir de p
+  function burst(p, n, colors, speed, up, sz, lifeS, g, shp, spread) {
+    if (!pts) return;
+    shp = shp || 0; spread = spread || 0;
+    for (let i = 0; i < n; i++) {
+      const k = head; head = (head + 1) % MAX;
+      if (life[k] <= 0) alive++;
+      const k3 = k * 3;
+      pos[k3] = p.x + (Math.random() - 0.5) * spread; pos[k3 + 1] = p.y + (Math.random() - 0.5) * spread * 0.4; pos[k3 + 2] = p.z + (Math.random() - 0.5) * spread;
+      let vx = Math.random() - 0.5, vy = Math.random() * up, vz = Math.random() - 0.5;
+      const l = Math.hypot(vx, vy, vz) || 1, s = speed * (0.5 + Math.random() * 0.7) / l;
+      vel[k3] = vx * s; vel[k3 + 1] = vy * s; vel[k3 + 2] = vz * s;
+      const c = C(colors[i % colors.length]); col[k3] = c.r; col[k3 + 1] = c.g; col[k3 + 2] = c.b;
+      maxLife[k] = life[k] = lifeS * (0.7 + Math.random() * 0.5);
+      grav[k] = g; drag[k] = 0.985; baseSize[k] = size[k] = sz * (0.7 + Math.random() * 0.6); shape[k] = shp; alpha[k] = 1;
+    }
+    for (const a of ['position', 'color', 'alpha', 'psize', 'shape']) geo.attributes[a].needsUpdate = true;
+  }
+
+  function lightning(from, to) {
+    if (!bolt) return;
+    const a = bolt.geometry.attributes.position.array;
+    for (let i = 0; i <= 12; i++) {
+      const u = i / 12;
+      a[i * 3] = from.x + (to.x - from.x) * u + (i && i < 12 ? (Math.random() - 0.5) * 3 : 0);
+      a[i * 3 + 1] = from.y + (to.y - from.y) * u;
+      a[i * 3 + 2] = from.z + (to.z - from.z) * u + (i && i < 12 ? (Math.random() - 0.5) * 3 : 0);
+    }
+    bolt.geometry.attributes.position.needsUpdate = true;
+    bolt.visible = true; bolt.userData.t = 0; bolt.userData.life = 0.6;
+  }
+
+  function update(dt) {
+    if (!pts) return;
+    if (FC._renderer) mat.uniforms.uH.value = FC._renderer.domElement.height || 800;
+    if (bolt.visible) { const u = bolt.userData; u.t += dt; const k = u.t / u.life; bolt.material.opacity = Math.max(0, 1 - k) * (Math.random() < 0.5 ? 1 : 0.3); if (k >= 1) bolt.visible = false; }
+    if (alive <= 0) return;
+    let n = 0;
+    const dr = Math.pow(0.985, dt * 60);
+    for (let k = 0; k < MAX; k++) {
+      if (life[k] <= 0) continue;
+      life[k] -= dt;
+      if (life[k] <= 0) { alpha[k] = 0; continue; }
+      n++;
+      const k3 = k * 3;
+      vel[k3 + 1] -= grav[k] * dt; vel[k3] *= dr; vel[k3 + 1] *= dr; vel[k3 + 2] *= dr;
+      pos[k3] += vel[k3] * dt; pos[k3 + 1] += vel[k3 + 1] * dt; pos[k3 + 2] += vel[k3 + 2] * dt;
+      if (pos[k3 + 1] < 0.02 && grav[k] > 0) { pos[k3 + 1] = 0.02; vel[k3 + 1] *= -0.25; vel[k3] *= 0.6; vel[k3 + 2] *= 0.6; if (life[k] > 0.3) life[k] = 0.3; }   // no chão some logo
+      const u = life[k] / maxLife[k];
+      alpha[k] = Math.min(1, u * 2.2);
+    }
+    alive = n;
+    geo.attributes.position.needsUpdate = true; geo.attributes.alpha.needsUpdate = true;
+  }
+
+  // compila os shaders no começo da partida (o primeiro uso não engasga)
+  function prewarm(renderer, camera) {
+    if (!pts || !scene) return;
+    try {
+      bolt.visible = true; alpha[0] = 1;
+      renderer.compile(scene, camera);
+    } catch (e) { }
+    bolt.visible = false; alpha[0] = 0;
+  }
+  return { attach, burst, lightning, update, clear, prewarm, get alive() { return alive; } };
 })();
 
 </script>
@@ -9368,70 +9674,37 @@ FC.Shop = (() => {
     trail.visible = fast; trail.geometry.attributes.position.needsUpdate = true;
   }
 
-  /* ---------------- efeitos de gol (partículas) ---------------- */
-  let fxList = [], fxScene = null;
-  function heartTex() {
-    const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
-    g.fillStyle = '#fb7185'; g.beginPath(); g.moveTo(32, 56); g.bezierCurveTo(2, 34, 8, 6, 32, 20); g.bezierCurveTo(56, 6, 62, 34, 32, 56); g.fill();
-    return new THREE.CanvasTexture(c);
-  }
-  function burst(pos, n, colors, speed, up, size, life, grav, tex) {
-    const geo = new THREE.BufferGeometry(), p = new Float32Array(n * 3), col = new Float32Array(n * 3), v = [];
-    const cc = colors.map(x => new THREE.Color(x));
-    for (let i = 0; i < n; i++) {
-      p.set([pos.x, pos.y, pos.z], i * 3);
-      const c = cc[i % cc.length]; col.set([c.r, c.g, c.b], i * 3);
-      const d = new THREE.Vector3(Math.random() - 0.5, Math.random() * up, Math.random() - 0.5).normalize().multiplyScalar(speed * (0.5 + Math.random() * 0.7));
-      v.push(d);
-    }
-    geo.setAttribute('position', new THREE.BufferAttribute(p, 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    const mat = new THREE.PointsMaterial({ size, vertexColors: true, transparent: true, depthWrite: false, map: tex || null, alphaTest: tex ? 0.3 : 0 });
-    const pts = new THREE.Points(geo, mat); pts.frustumCulled = false; fxScene.add(pts);
-    fxList.push({ pts, v, t: 0, life, grav, drag: 0.98 });
-  }
+  /* ---------------- efeitos de gol (partículas do pool FC.FX) ---------------- */
+  // fila de explosões agendadas (no lugar de setTimeout: some junto quando o jogo recomeça)
+  let fxQueue = [];
+  const V = (x, y, z) => new THREE.Vector3(x, y, z);
   function goalFx(id, side, scene, map) {
-    fxScene = scene;
-    const pos = new THREE.Vector3(side * (map.L / 2 + map.goalD * 0.4), 1.2, 0);
+    FC.FX.attach(scene);
+    const pos = V(side * (map.L / 2 + map.goalD * 0.4), 1.2, 0);
     switch (id) {
       case 'fogos':
-        for (let k = 0; k < 6; k++) setTimeout(() => {
-          const p = pos.clone().add(new THREE.Vector3(-side * (2 + Math.random() * 6), 5 + Math.random() * 5, (Math.random() - 0.5) * 10));
-          burst(p, 140, [['#fde047', '#f97316'], ['#22d3ee', '#a78bfa'], ['#f43f5e', '#fff']][k % 3], 7, 1, 0.22, 1.8, 3);
+        for (let k = 0; k < 6; k++) fxQueue.push({ at: k * 0.3, f: () => {
+          const p = pos.clone().add(V(-side * (2 + Math.random() * 6), 5 + Math.random() * 5, (Math.random() - 0.5) * 10));
+          FC.FX.burst(p, 110, [['#fde047', '#f97316'], ['#22d3ee', '#a78bfa'], ['#f43f5e', '#fff']][k % 3], 7, 1, 0.22, 1.8, 3);
           if (FC.Audio.boom) FC.Audio.boom();
-        }, k * 300);
+        } });
         break;
-      case 'moedas': burst(pos, 160, ['#facc15', '#eab308', '#fde68a'], 9, 2.2, 0.2, 2.5, 9); break;
-      case 'raio': {
-        const pts = [], top = pos.clone().add(new THREE.Vector3(0, 30, 0));
-        for (let i = 0; i <= 12; i++) pts.push(new THREE.Vector3(top.x + (Math.random() - 0.5) * 3, top.y - (top.y - pos.y) * i / 12, (Math.random() - 0.5) * 3));
-        const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: '#e0f2fe', transparent: true }));
-        scene.add(line); fxList.push({ line, t: 0, life: 0.6 });
-        const light = new THREE.PointLight('#bae6fd', 6, 40); light.position.copy(pos).setY(6); scene.add(light); fxList.push({ light, t: 0, life: 0.5 });
-        burst(pos, 120, ['#e0f2fe', '#38bdf8'], 10, 1, 0.16, 1.0, 2);
+      case 'moedas': FC.FX.burst(pos, 140, ['#facc15', '#eab308', '#fde68a'], 9, 2.2, 0.2, 2.5, 9, 0); break;
+      case 'raio':
+        FC.FX.lightning(pos.clone().add(V(0, 30, 0)), pos);
+        FC.FX.burst(pos, 110, ['#e0f2fe', '#38bdf8'], 10, 1, 0.16, 1.0, 2);
         if (FC.Audio.boom) FC.Audio.boom();
         break;
-      }
-      case 'fumaca': burst(pos, 90, ['#f472b6', '#8b5cf6', '#22d3ee'], 2.5, 1.5, 1.4, 3.0, -0.6); break;
-      case 'coracoes': burst(pos, 50, ['#ffffff'], 3, 2, 0.6, 3.0, -1.2, heartTex()); break;
-      default: burst(pos, 260, ['#f43f5e', '#22d3ee', '#facc15', '#a3e635', '#ffffff', '#a78bfa'], 8, 2.5, 0.09, 3.0, 4);
+      case 'fumaca': FC.FX.burst(pos, 80, ['#f472b6', '#8b5cf6', '#22d3ee'], 2.5, 1.5, 1.2, 3.0, -0.6, 0, 1); break;
+      case 'coracoes': FC.FX.burst(pos, 46, ['#fb7185', '#f43f5e'], 3, 2, 0.5, 3.0, -1.2, 2); break;
+      default: FC.FX.burst(pos, 220, ['#f43f5e', '#22d3ee', '#facc15', '#a3e635', '#ffffff', '#a78bfa'], 8, 2.5, 0.12, 3.0, 4, 1);
     }
   }
   function updateFx(dt) {
-    for (let i = fxList.length - 1; i >= 0; i--) {
-      const f = fxList[i]; f.t += dt; const k = f.t / f.life;
-      if (f.pts) {
-        const p = f.pts.geometry.attributes.position.array;
-        for (let j = 0; j < f.v.length; j++) {
-          const v = f.v[j]; v.y -= f.grav * dt; v.multiplyScalar(f.drag);
-          p[j * 3] += v.x * dt; p[j * 3 + 1] += v.y * dt; p[j * 3 + 2] += v.z * dt;
-        }
-        f.pts.geometry.attributes.position.needsUpdate = true; f.pts.material.opacity = Math.max(0, 1 - k * k);
-      }
-      if (f.line) f.line.material.opacity = Math.max(0, 1 - k) * (Math.random() < 0.5 ? 1 : 0.3);
-      if (f.light) f.light.intensity = 6 * (1 - k);
-      if (k >= 1) { const o = f.pts || f.line || f.light; o.parent && o.parent.remove(o); if (o.geometry) o.geometry.dispose(); fxList.splice(i, 1); }
-    }
+    for (let i = fxQueue.length - 1; i >= 0; i--) { const q = fxQueue[i]; q.at -= dt; if (q.at <= 0) { fxQueue.splice(i, 1); q.f(); } }
+    FC.FX.update(dt);
   }
+  function clearFx() { fxQueue.length = 0; FC.FX.clear(); }
 
   /* ---------------- interface da loja ---------------- */
   let tab = 'shirt';
@@ -9491,7 +9764,7 @@ FC.Shop = (() => {
   }
 
   return {
-    init, open, add, grant, itemName, randomLocked, onAdd: f => addListeners.push(f), profile, applyBall, updateTrail, goalFx, updateFx, renderCoins,
+    init, open, add, grant, itemName, randomLocked, onAdd: f => addListeners.push(f), profile, applyBall, updateTrail, goalFx, updateFx, clearFx, renderCoins,
     celebs: () => st.cel.map(id => id && CELEBS.find(c => c.id === id)),
     celebName: id => (CELEBS.find(c => c.id === id) || {}).name,
     get fx() { return st.fx || 'confete'; }, get coins() { return st.coins; },
@@ -9513,7 +9786,8 @@ FC.Shop = (() => {
 FC.ShotFx = (() => {
   const V3 = THREE.Vector3, C = FC.CONST;
   const N = 70;
-  let scene = null, trail = null, pts = null, cols = null, aim = null, aimPos = null, active = 0;
+  let alph = null;
+  let scene = null, trail = null, pts = null, cols = null, aim = null, aimPos = null, active = 0, marker = null, blob = null;
 
   function dotTex() {
     const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
@@ -9523,22 +9797,58 @@ FC.ShotFx = (() => {
   function init(sc) {
     scene = sc;
     const tex = dotTex();
-    const g = new THREE.BufferGeometry(); pts = new Float32Array(N * 3); cols = new Float32Array(N * 3);
-    g.setAttribute('position', new THREE.BufferAttribute(pts, 3)); g.setAttribute('color', new THREE.BufferAttribute(cols, 3));
-    trail = new THREE.Points(g, new THREE.PointsMaterial({ size: 0.34, map: tex, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.95 }));
+    const g = new THREE.BufferGeometry(); pts = new Float32Array(N * 3); cols = new Float32Array(N * 3); alph = new Float32Array(N);
+    g.setAttribute('position', new THREE.BufferAttribute(pts, 3)); g.setAttribute('color', new THREE.BufferAttribute(cols, 3)); g.setAttribute('alpha', new THREE.BufferAttribute(alph, 1));
+    // cor de verdade (mistura normal, não aditiva): roxo é roxo, amarelo é amarelo, mesmo em cima da grama
+    trail = new THREE.Points(g, new THREE.ShaderMaterial({
+      uniforms: { uSize: { value: 0.34 }, uH: { value: 800 } },
+      vertexShader: `attribute vec3 color; attribute float alpha; varying vec3 vC; varying float vA; uniform float uSize; uniform float uH;
+        void main(){ vC = color; vA = alpha; vec4 mv = modelViewMatrix * vec4(position,1.0); gl_Position = projectionMatrix * mv;
+          gl_PointSize = clamp(uSize * uH * 0.5 / max(0.1, -mv.z), 1.0, 80.0); }`,
+      fragmentShader: `varying vec3 vC; varying float vA; void main(){ float d = length(gl_PointCoord * 2.0 - 1.0); float a = smoothstep(1.0, 0.25, d) * vA; if (a < 0.02) discard; gl_FragColor = vec4(vC, a); }`,
+      transparent: true, depthWrite: false }));
     trail.frustumCulled = false; trail.visible = false; scene.add(trail);
     const ag = new THREE.BufferGeometry(); aimPos = new Float32Array(60 * 3);
     ag.setAttribute('position', new THREE.BufferAttribute(aimPos, 3));
     aim = new THREE.Points(ag, new THREE.PointsMaterial({ size: 0.55, map: tex, color: '#ffffff', transparent: true, opacity: 0.95, depthWrite: false, depthTest: false }));
     aim.renderOrder = 5;
     aim.frustumCulled = false; aim.visible = false; scene.add(aim);
+    // marcador de queda: anel no chão bem embaixo da bola, fecha conforme ela desce
+    marker = new THREE.Group();
+    const ringMat = new THREE.MeshBasicMaterial({ color: '#ffe066', transparent: true, opacity: 0.7, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.78, 1, 40), ringMat); ring.rotation.x = -Math.PI / 2; marker.add(ring);
+    const dot = new THREE.Mesh(new THREE.CircleGeometry(0.12, 16), ringMat); dot.rotation.x = -Math.PI / 2; marker.add(dot);
+    marker.userData.mat = ringMat; marker.visible = false; marker.renderOrder = 2; scene.add(marker);
+    // sombra de contato da bola (ajuda muito a ler a altura)
+    const bc = document.createElement('canvas'); bc.width = bc.height = 64; const sg = bc.getContext('2d');
+    const gr = sg.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(0,0,0,0.75)'); gr.addColorStop(0.55, 'rgba(0,0,0,0.35)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    sg.fillStyle = gr; sg.fillRect(0, 0, 64, 64);
+    FC.blobTex = new THREE.CanvasTexture(bc);
+    blob = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: FC.blobTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 }));
+    blob.rotation.x = -Math.PI / 2; blob.renderOrder = 1; scene.add(blob);
+  }
+  function updateMarker(ball) {
+    if (!marker) return;
+    const p = ball.mesh.position, hgt = Math.max(0, p.y - C.BALL_R);
+    blob.position.set(p.x, 0.012, p.z); blob.visible = ball.mesh.visible;
+    const bs = 0.5 + hgt * 0.12; blob.scale.set(bs, bs, 1); blob.material.opacity = Math.max(0.12, 0.85 - hgt * 0.09);
+    const show = ball.mesh.visible && hgt > 0.55 && !ball.frozen;
+    marker.visible = show;
+    if (!show) return;
+    marker.position.set(p.x, 0.02, p.z);
+    const s = 0.45 + Math.min(1.9, hgt * 0.26); marker.scale.set(s, 1, s);
+    // perto do chão: mais forte e amarelo (hora do voleio/cabeceio)
+    const near = 1 - Math.min(1, hgt / 4);
+    marker.userData.mat.opacity = 0.35 + near * 0.5;
+    marker.userData.mat.color.setRGB(1, 0.88 - near * 0.4, 0.4 - near * 0.35);   // amarelo → laranja perto do chão
   }
 
   /* rastro: liga sozinho quando a bola está rápida */
   function update(ball, dt) {
     if (!trail) return;
+    updateMarker(ball);
     const sp = ball.vel.length(), curve = Math.abs(ball.spin.y);
-    if (sp > 15 && !ball.frozen) active = 0.25; else active -= dt;
+    if (sp > 13 && !ball.frozen) active = 0.25; else active -= dt;
     const on = active > 0;
     // desliza o rastro (2 pontos por quadro: o atual e o meio do caminho, para ficar contínuo)
     const p = ball.mesh.position, ox = pts[0], oy = pts[1], oz = pts[2];
@@ -9547,19 +9857,23 @@ FC.ShotFx = (() => {
     pts[0] = p.x; pts[1] = p.y; pts[2] = p.z;
     if (!on) { if (trail.visible) { trail.visible = false; for (let i = 1; i < N; i++) pts.set([p.x, p.y, p.z], i * 3); } return; }
     trail.visible = true;
-    // cor: curva = azul/violeta; bomba = fogo; normal = branco
-    const fire = Math.min(1, Math.max(0, (sp - 22) / 10)), cv = Math.min(1, curve / 22);
+    // cor pela velocidade: branco < 60 km/h · amarelo < 90 · fogo 90–100 · roxo > 100 (curva forte puxa para o azul)
+    const kmh = sp * 3.6, fire = kmh >= 90 && kmh < 100 ? 1 : 0, cv = kmh < 60 ? Math.min(1, curve / 22) : 0;
     const cam = FC.camera.position;
     for (let i = 0; i < N; i++) {
       const dx = pts[i * 3] - cam.x, dy = pts[i * 3 + 1] - cam.y, dz = pts[i * 3 + 2] - cam.z;
       const near = Math.min(1, Math.max(0, (Math.sqrt(dx * dx + dy * dy + dz * dz) - 1.5) / 3)); // some perto da câmera
       const k = (1 - i / N) * near;
       let r = 1, g = 1, b = 1;
-      if (cv > 0.3) { r = 0.4 + 0.5 * (i / N); g = 0.6 * k + 0.2; b = 1; }
-      if (fire > 0) { r = 1; g = 0.85 * k * (1 - fire) + 0.55 * k * fire; b = 0.3 * k * (1 - fire); }
-      cols[i * 3] = r * k; cols[i * 3 + 1] = g * k; cols[i * 3 + 2] = b * k;
+      if (kmh >= 100) { r = 0.62 + 0.3 * k * k; g = 0.2 + 0.45 * k * k; b = 1; }            // roxo com a ponta clara
+      else if (fire) { r = 1; g = 0.18 + 0.4 * k * k; b = 0.04 + 0.12 * k * k * k; }      // fogo: laranja → amarelo na ponta
+      else if (kmh >= 60) { r = 1; g = 0.88; b = 0.2 + 0.25 * k; }                        // amarelo
+      else if (cv > 0.3) { r = 0.4 + 0.5 * (i / N); g = 0.6; b = 1; }
+      cols[i * 3] = r; cols[i * 3 + 1] = g; cols[i * 3 + 2] = b; alph[i] = k * 0.9;
     }
-    trail.material.size = 0.3 + fire * 0.22;
+    trail.material.uniforms.uSize.value = 0.3 + (kmh >= 90 ? 0.2 : kmh >= 60 ? 0.08 : 0);
+    if (FC._renderer) trail.material.uniforms.uH.value = FC._renderer.domElement.height;
+    trail.geometry.attributes.alpha.needsUpdate = true;
     trail.geometry.attributes.position.needsUpdate = true; trail.geometry.attributes.color.needsUpdate = true;
   }
 
@@ -9969,6 +10283,7 @@ FC.Progress = (() => {
     d = d || {};
     const s = p.stats;
     switch (type) {
+      case 'ole': gainXP(8, 'olé'); break;
       case 'goal': {
         s.goals++; sess.goals++;
         gainXP(XP.goal, 'gol'); bumpMission('goals3'); bumpMission('goals6');
@@ -10160,6 +10475,7 @@ FC.Touch = (() => {
     { a: 'trivela', t: 'TRIVELA', c: 'sm', k: 'trivela' },
     { a: 'slide', t: 'CARRINHO', c: 'sm', k: 'slide' },
     { a: 'dribble', t: 'DRIBLE', c: 'sm', k: 'dribble' },
+    { a: 'firula', t: 'FIRULA', c: 'sm', k: 'firula' },
     { a: 'jump', t: 'PULO', c: 'sm', k: 'jump' },
     { a: 'sprint', t: 'CORRER', c: 'sm tog', k: 'sprint' }
   ];
@@ -10246,7 +10562,7 @@ FC.Touch = (() => {
     a.sprint = a.sprint || sprintOn || Math.hypot(stick.x, stick.y) > 0.97;
     a.lookDX += st.lx * 0.0058 * sens; a.lookDY += st.ly * 0.0046 * sens;
     st.lx = st.ly = 0;
-    for (const k of ['shoot', 'pass', 'chapa', 'trivela', 'slide', 'dribble', 'jump', 'pause', 'cam', 'reset', 'item1', 'item2', 'item3', 'enter']) {
+    for (const k of ['shoot', 'pass', 'chapa', 'trivela', 'slide', 'dribble', 'firula', 'jump', 'pause', 'cam', 'reset', 'item1', 'item2', 'item3', 'enter']) {
       if (st.held[k] || st.tap[k]) a[k] = true;
     }
     st.tap = {};
@@ -10473,6 +10789,14 @@ FC.UI = (() => {
     const el = $('toast'); el.innerHTML = `${esc(title)}${sub ? `<small>${esc(sub)}</small>` : ''}`;
     el.style.opacity = 1; clearTimeout(toastT); toastT = setTimeout(() => el.style.opacity = 0, ms);
   }
+  let oleT = 0;
+  function ole(name) {
+    let el = $('olePop');
+    if (!el) { el = document.createElement('div'); el.id = 'olePop'; document.body.appendChild(el); }
+    el.innerHTML = `<b>OLÉ!</b><small>${esc(name)} · próximo chute turbinado</small>`;
+    el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');
+    clearTimeout(oleT); oleT = setTimeout(() => el.classList.remove('on'), 1600);
+  }
   function mini(t, ms = 2000) { const el = $('mini'); el.textContent = t; el.style.opacity = 1; clearTimeout(miniT); miniT = setTimeout(() => el.style.opacity = 0, ms); }
   function setScore(s) { $('scoreNum').textContent = `${s[0]} – ${s[1]}`; }
   function setRoom(code, n) {
@@ -10489,11 +10813,14 @@ FC.UI = (() => {
     }
     $('curve').textContent = curve > 0 ? 'Chapa: curva para a esquerda' : curve < 0 ? 'Trivela: curva para a direita' : '';
   }
+  let hintT = 0;
   function hint(pad) {
+    // dica de controles some sozinha depois de um tempo (menos poluição na tela); volta no Pause
+    const el = $('hint'); el.style.opacity = 1; clearTimeout(hintT); hintT = setTimeout(() => { el.style.opacity = 0; }, 15000);
     if (FC.Touch && FC.Touch.active && !pad) { $('hint').innerHTML = '<b>Celular:</b> dedo na esquerda anda · arraste na direita para olhar · segure CHUTE e solte · empurre o analógico até o fim para correr'; return; }
     $('hint').innerHTML = pad
-      ? '<b>Controle:</b> D-pad equipa item, RT usa · RT chute · LT passe · LB chapa · RB trivela · X drible · B carrinho · A pulo · Y câmera · Start pausa'
-      : '<b>1 / 2</b> equipa item, clique usa · <b>Mouse:</b> esq. chute · dir. passe (segure) · <b>Q</b> chapéu/chapa · <b>E</b> trivela · <b>F</b> drible (segurando o chute: cavadinha) · <b>C</b> carrinho · <b>V</b> câmera · <b>R</b> buscar bola · <b>←→</b> girar · <b>Esc</b> pausa';
+      ? '<b>Controle:</b> D-pad equipa item, RT usa · RT chute · LT passe · LB chapa · RB trivela · X drible · R3 firula · B carrinho · A pulo · Y câmera · Start pausa'
+      : '<b>1 / 2</b> equipa item, clique usa · <b>Mouse:</b> esq. chute · dir. passe (segure) · <b>Q</b> chapéu/chapa · <b>E</b> trivela · <b>F</b> drible (segurando o chute: cavadinha) · <b>X</b> + direção: firula · <b>C</b> carrinho (parado: bote) · <b>V</b> câmera · <b>R</b> buscar bola · <b>←→</b> girar · <b>Esc</b> pausa';
   }
   function padIndicator(on, name) { $('pad').classList.toggle('hidden', !on); if (on) $('pad').textContent = 'Controle conectado'; hint(on); }
   function board(show, rows) {
@@ -10552,7 +10879,7 @@ FC.UI = (() => {
   function showPause(v, canMap) { $('pause').querySelector('h2').textContent = 'Pausa'; $('pause').classList.remove('settings'); $('pause').classList.toggle('hidden', !v); $('mapSet').classList.toggle('hidden', !canMap); }
 
   return {
-    initMenu, renderPreview, slots, frost, keeper, clock, final, celebBar,
+    initMenu, renderPreview, slots, frost, keeper, clock, final, celebBar, ole,
     refreshPreview() { if (prev) prev.av.build(FC.Shop.profile(profile)); }, get rule() { return rule; }, get gameMode() { return gameMode; }, get botLevel() { return botLevel; }, get teamSize() { return teamSize; }, status, toast, mini, setScore, setRoom, power, hint, padIndicator, board, showMenu, showPause, markMap,
     get profile() { return profile; }, get mapId() { return mapId; }, set mapId(v) { mapId = v; markMap(); }
   };
@@ -10651,6 +10978,18 @@ FC.UI = (() => {
     if (G.state === 'play') FC.Audio.setAmbient(id);
   }
 
+  // compila de uma vez todos os shaders da cena (inclusive o que está escondido, como o
+  // próprio jogador em 1ª pessoa e os efeitos de gol): sem isso o 1º gol engasgava
+  function prewarm() {
+    try {
+      FC.FX.attach(scene);
+      const hid = [];
+      scene.traverse(o => { if (!o.visible) { hid.push(o); o.visible = true; } });
+      renderer.compile(scene, camera);
+      hid.forEach(o => o.visible = false);
+    } catch (e) { console.warn('prewarm', e); }
+  }
+
   /* ---------------- Fluxo de jogo ---------------- */
   async function start(mode, code) {
     try { await startInner(mode, code); }
@@ -10718,12 +11057,13 @@ FC.UI = (() => {
     }
     FC.UI.status('');
     if (mode === 'client') setupRule(G.welcomeRule, G.welcomeClock); else setupRule(G.tutorial ? 'free' : FC.UI.rule);
-    if (!G.me) { G.me = new FC.Player.LocalPlayer(scene, profile); G.me.onHit = onLocalHit; G.me.onTackle = onTackle; G.me.onSteal = b => onTackle(b, true); }
+    if (!G.me) { G.me = new FC.Player.LocalPlayer(scene, profile); G.me.onHit = onLocalHit; G.me.onTackle = onTackle; G.me.onSteal = b => onTackle(b, true); G.me.onOle = onOle; }
     G.me.setProfile(profile, FC.TEAMS[G.team].color);
     G.me.avatar.root.visible = true;
     G.me.spawn(G.team, G.world.map);
     G.ball.mesh.visible = true; FC.Shop.applyBall(G.ball, scene); G.touches = [];
     G.state = 'play'; FC.Progress.newSession();
+    prewarm();
     FC.UI.showMenu(false); FC.UI.setRoom(G.code, G.remotes.size + 1);
     FC.UI.hint(FC.Input.hasPad());
     FC.Audio.setAmbient(G.world.map.id); FC.Audio.whistle();
@@ -10972,6 +11312,17 @@ FC.UI = (() => {
     if (stole && !G.tutorial) FC.Progress.ev('tackle');
     return stole;
   }
+  // firula bem feita na cara do marcador
+  function onOle(kind) {
+    const map = G.world.map.id, p = G.me.pos;
+    FC.UI.ole({ carretilha: 'CARRETILHA', elastico: 'ELÁSTICO', puxada: 'PUXADA' }[kind] || 'FIRULA');
+    FC.Audio.uh && FC.Audio.uh(map); FC.Audio.applause && FC.Audio.applause(map);
+    FC.FX.burst({ x: p.x, y: p.y + 1.3, z: p.z }, 36, ['#facc15', '#fde68a', '#ffffff'], 4.5, 1.6, 0.1, 0.9, 5, 1);
+    G.me.oleT = 5;                              // próximo chute sai mais forte e mais preciso
+    if (G.caos && FC.Caos.grantRandom && FC.Caos.grantRandom()) FC.UI.mini('Olé! Ganhou uma carta', 1400);
+    if (!G.tutorial && FC.Progress.ev) FC.Progress.ev('ole');
+    G.shake = Math.max(G.shake || 0, 0.25);
+  }
   function tackled(d) {
     G.me.hasBall = false; G.me.touchCD = d.soft ? 0.8 : 1.1; G.me.cancelCharge();
     if (!d.soft) { G.me.stunT = Math.max(G.me.stunT || 0, 0.6); FC.juice('hit'); }
@@ -11069,8 +11420,8 @@ FC.UI = (() => {
   function handleBallEvents() {
     const authoritative = G.mode !== 'client';
     for (const [type, val] of G.ball.events) {
-      if (type === 'bounce') FC.Audio.bounce(val, G.world.map.surface);
-      else if (type === 'post') { FC.Audio.post(val); if (val > 6) { FC.juice('post'); FC.Commentary.say('post'); } if (val > 8) { FC.Audio.uh(G.world.map.id); FC.UI.mini('NA TRAVE!', 1200); } }
+      if (type === 'bounce') { FC.Audio.bounce(val, G.world.map.surface); if (val > 8) FC.FX.burst(G.ball.pos, 8, G.world.map.surface === 'grass' ? ['#9fbf86', '#d9ead0'] : ['#d6d3d1', '#a8a29e'], 2.2, 1.4, 0.05, 0.4, 8); }
+      else if (type === 'post') { FC.Audio.post(val); if (val > 5) FC.FX.burst(G.ball.pos, 14, ['#ffffff', '#e5e7eb', '#fde68a'], 5, 1, 0.04, 0.35, 6); if (val > 6) { FC.juice('post'); FC.Commentary.say('post'); } if (val > 8) { FC.Audio.uh(G.world.map.id); FC.UI.mini('NA TRAVE!', 1200); } }
       else if (type === 'net') FC.Audio.net();
       else if (type === 'wall') FC.Audio.wall(val);
       else if (type === 'body') FC.Audio.touch();
@@ -11101,7 +11452,7 @@ FC.UI = (() => {
     if (G.bot) G.bot.av.stopCeleb(); G.remotes.forEach(r => r.avatar.stopCeleb()); FC.TeamAI.bots.forEach(b => b.av.stopCeleb());
   }
   function kickoff() {
-    stopCelebs();
+    stopCelebs(); FC.Shop.clearFx && FC.Shop.clearFx();
     G.ball.reset();
     G.me.spawn(G.team, G.world.map);
     if (G.bot) G.bot.spawn(G.world.map);
@@ -11228,6 +11579,15 @@ FC.UI = (() => {
     if (G.bot && G.bot.hasBall) rd = Math.min(rd, Math.hypot(G.bot.pos.x - bp.x, G.bot.pos.z - bp.z) - 0.25);
     rd = Math.min(rd, FC.TeamAI.rivalDist(G));
     G.me.rivalDist = rd;
+    // adversário mais perto de MIM (para o "Olé!" das firulas)
+    {
+      let nf = 99; const mp = G.me.pos, dd = p => Math.hypot(p.x - mp.x, p.z - mp.z);
+      FC.TeamAI.bots.forEach(b => { if (b.team !== G.team) nf = Math.min(nf, dd(b.pos)); });
+      if (G.bot) nf = Math.min(nf, dd(G.bot.pos));
+      G.remotes.forEach(r => { if (r.team !== G.team) nf = Math.min(nf, dd(r.pos)); });
+      G.keepers.forEach(k => { if (k.team !== G.team) nf = Math.min(nf, dd(k.pos)); });
+      G.me.nearFoe = nf;
+    }
     // quem está com a bola nas mãos (goleiro)
     G.ballHeldBy = G.me.gkHold ? 'me' : null;
     G.keepers.forEach(k => { if (k.hold) G.ballHeldBy = k.id; });
@@ -11334,7 +11694,7 @@ FC.UI = (() => {
   });
   if (typeof THREE === 'undefined') FC.UI.status('Three.js não carregou. Verifique a internet.');
   if (typeof Peer === 'undefined') FC.UI.status('PeerJS não carregou: o modo solo funciona, o online precisa de internet.');
-  FC.game = G; // útil para depurar no console
+  FC.game = G; FC._renderer = renderer; FC._scene = scene; // útil para depurar no console
   // personagem 3D: carrega em segundo plano e troca o boneco quando ficar pronto
   FC.Model.load();
   FC.Model.whenReady(ok => { if (!ok) return; try { FC.Avatar.rebuildAll(); FC.UI.refreshPreview && FC.UI.refreshPreview(); } catch (e) { console.warn(e); } });
