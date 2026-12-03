@@ -118,6 +118,10 @@ body.replaying #olePop{display:none}
 body.replaying #gkPanel{display:none!important}
 #stam{position:absolute;left:50%;top:calc(50% + 46px);transform:translateX(-50%);width:84px;height:6px;border-radius:4px;background:rgba(8,12,22,.55);overflow:hidden;transition:opacity .4s}
 #stam.hide{opacity:0}
+#dribP{position:absolute;left:50%;top:calc(50% + 60px);transform:translateX(-50%);font:800 13px Barlow,system-ui,sans-serif;color:#1c1206;background:#facc15;padding:3px 11px;border-radius:999px;box-shadow:0 3px 12px rgba(0,0,0,.35);transition:opacity .2s;animation:dribPulse .8s ease-in-out infinite alternate}
+#dribP.hide{opacity:0;animation:none}
+@keyframes dribPulse{to{transform:translateX(-50%) scale(1.08)}}
+body.replaying #dribP{display:none}
 #stam i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#a3e635,#facc15);transform-origin:left;border-radius:4px}
 #stam.low i{background:linear-gradient(90deg,#ef4444,#f97316)}
 #radar{position:absolute;left:14px;top:14px;width:168px;height:108px;border-radius:10px;background:rgba(8,12,22,.55);border:1px solid rgba(255,255,255,.12)}
@@ -411,7 +415,7 @@ body.touchMode #tut{top:56px;z-index:6}
         <kbd>E</kbd><span>trivela: bola curva para a direita</span>
         <kbd>F</kbd><span>segure: bola mais colada · toque: drible rápido</span>
         <kbd>C</kbd><span>carrinho · <kbd>Espaço</kbd> pulo/cabeceio</span>
-        <kbd>V</kbd><span>câmera 1ª/3ª pessoa · <kbd>R</kbd> buscar bola</span>
+        <kbd>V</kbd><span>câmera 1ª/3ª pessoa · <kbd>B</kbd> buscar bola</span>
         <kbd>Tab</kbd><span>placar · <kbd>M</kbd> música · <kbd>Esc</kbd> pausa</span>
         <kbd>Goleiro</kbd><span>entre na sua área sem goleiro no time: <kbd>Q</kbd>/<kbd>E</kbd> mergulham, encostar agarra, clique esq. chutão, clique dir. reposição com a mão</span>
         <kbd>1</kbd><span>equipa item 1 · <kbd>2</kbd> item 2 · clique esquerdo usa (Modo Caos)</span>
@@ -439,6 +443,7 @@ body.touchMode #tut{top:56px;z-index:6}
   <div id="useTip"></div>
   <div id="possess" class="hidden">Bola no pé</div>
   <div id="stam" class="hide"><i></i></div>
+  <div id="dribP" class="hide"></div>
   <canvas id="radar" width="168" height="108"></canvas>
   <div id="gkPanel" class="hidden"></div>
   <div id="hudCoins"><span id="hudLv">Nv 1</span><span class="coin"></span><span class="coins">0</span></div>
@@ -653,7 +658,7 @@ FC.util = {
    Mostra a versão no menu e avisa quando existe uma versão
    mais nova publicada (lê version.json do site, sem cache).
    ========================================================= */
-FC.VERSION = { n: '3.5', build: '1796316495', date: '03/12/2026' };
+FC.VERSION = { n: '3.6', build: '1796316783', date: '03/12/2026' };
 FC.Version = (() => {
   const dev = FC.VERSION.build.indexOf('__') === 0;
   let shown = false;
@@ -7405,8 +7410,8 @@ FC.Input = (() => {
       sprint: k('ShiftLeft') || k('ShiftRight'),
       shoot: mouse.l || mouse.tl || k('KeyJ'), pass: mouse.r || mouse.tr || k('KeyK'),
       chapa: k('KeyQ'), trivela: k('KeyE'),
-      jump: k('Space'), slide: k('KeyC'), dribble: k('KeyF'), cam: k('KeyV'), firula: k('KeyX'), guard: k('KeyZ') || k('ControlLeft'), call: k('KeyT'),
-      reset: k('KeyR'), score: k('Tab'), music: k('KeyM'), pause: k('Escape') || k('KeyP'),
+      jump: k('Space'), slide: k('KeyC'), dribble: k('KeyF'), cam: k('KeyV'), firula: k('KeyR') || k('KeyX'), guard: k('KeyZ') || k('ControlLeft'), call: k('KeyT'),
+      reset: k('KeyB'), score: k('Tab'), music: k('KeyM'), pause: k('Escape') || k('KeyP'),
       enter: k('Enter') || k('NumpadEnter'),
       item1: k('Digit1') || k('Numpad1') || k('KeyG'), item2: k('Digit2') || k('Numpad2') || k('KeyH'), item3: k('Digit3') || k('Numpad3'),
       pad: false
@@ -7861,6 +7866,22 @@ FC.Player = (() => {
       this.firulaCD = 0.85; this.dodgeT = 0.45; this.firulaN = (this.firulaN || 0) + 1;
       this.ole = { t: 0, near: foe < 2.8, d0: foe };
       let kind;
+      const manual = Math.abs(inp.moveX) > 0.4 || inp.moveY < -0.4;   // com A/D ou S você escolhe o drible
+      if (!manual) {
+        // DRIBLE INTELIGENTE: só o X (ou o botão FIRULA) — o jogo escolhe o melhor drible pelo marcador
+        const P = this.nearFoePos, run = hs > 4.5;
+        let side = Math.random() < 0.5 ? 1 : -1, ahead = 0, lat = 0;
+        if (P && foe < 4.5) { const dx = P.x - this.pos.x, dz = P.z - this.pos.z; ahead = dx * f.x + dz * f.z; lat = dx * r.x + dz * r.z; side = lat > 0 ? -1 : 1; }   // sai para o lado contrário do marcador
+        if (!P || foe >= 4.5) kind = run ? 'carretilha' : 'pedalada';
+        else if (ahead > 0.3 && Math.abs(lat) < 1.0) kind = run ? 'carretilha' : (this.lastAuto === 'pedalada' ? 'giro' : 'pedalada');   // marcador na frente
+        else if (ahead > -0.5) kind = 'elastico';                                                                                          // marcador do lado
+        else kind = run ? 'carretilha' : 'giro';                                                                                           // marcador chegando por trás
+        this.lastAuto = kind;
+        inp = Object.assign({}, inp, { moveX: side, moveY: kind === 'giro' || kind === 'carretilha' ? 1 : 0 });
+        if (kind === 'pedalada') inp.moveX = inp.moveY = 0;
+        if (kind === 'carretilha') inp.moveX = 0;
+        if (kind === 'elastico') inp.moveY = 0;
+      }
       if (inp.moveY < -0.4) kind = 'puxada';
       else if (Math.abs(inp.moveX) > 0.4 && inp.moveY > 0.4) kind = 'giro';          // diagonal: roleta (giro de 360°)
       else if (Math.abs(inp.moveX) > 0.4) kind = 'elastico';
@@ -10282,7 +10303,7 @@ FC.Tutorial = (() => {
     { t: 'Passar e lançar', key: 'O <kbd>clique direito</kbd> faz o passe (segure para mais força). Olhando para cima, vira lançamento.', pad: 'O <kbd>LT</kbd> faz o passe (segure para mais força). Olhando para cima, vira lançamento.', ball: 'feet', check: (g, me) => me.lastKick && me.lastKick.type === 'pass' && me.lastKick.t > me.time - 0.6 },
     { t: 'Chute com curva', key: 'Comece a carregar o chute e, <b>segurando</b>, aperte <kbd>Q</kbd> (chapa, curva para a esquerda) ou <kbd>E</kbd> (trivela, para a direita). Veja a mira curvar!', pad: 'Comece a carregar o <kbd>RT</kbd> e segure <kbd>LB</kbd> (chapa) ou <kbd>RB</kbd> (trivela). Veja a mira curvar!', ball: 'feet', check: (g, me) => me.lastKick && me.lastKick.type === 'shoot' && me.lastKick.curve !== 0 && me.lastKick.t > me.time - 0.6 },
     { t: 'Flick e voleio', key: 'Com a bola no pé, aperte <kbd>Q</kbd> (sem carregar chute): a bola sobe. Agora <kbd>clique</kbd> para soltar o voleio!', pad: 'Com a bola no pé, aperte <kbd>LB</kbd>: a bola sobe. Agora aperte <kbd>RT</kbd> para o voleio!', ball: 'feet', check: (g, me, b) => b.shotTag === 'volley' && b.vel.length() > 10 },
-    { t: 'Firula', key: 'Com a bola no pé, aperte <kbd>X</kbd>: sozinho faz a <b>pedalada</b>; com <kbd>W</kbd> carretilha, <kbd>A</kbd>/<kbd>D</kbd> elástico, <kbd>W</kbd>+<kbd>A</kbd>/<kbd>D</kbd> giro, <kbd>S</kbd> puxada. Segure <kbd>Z</kbd> com a bola para gingar. Perto de um rival vale "Olé!"', pad: 'Com a bola no pé, aperte <kbd>R3</kbd> + direção: frente carretilha, lado elástico, trás puxada.', ball: 'feet', check: (g, me, b, a) => { if (a.f0 === undefined) a.f0 = me.firulaN || 0; return (me.firulaN || 0) > a.f0; } },
+    { t: 'Firula', key: 'Com a bola no pé, aperte <kbd>R</kbd>: o jogo escolhe sozinho o melhor drible (pedalada, giro, elástico, carretilha) conforme o marcador. Perto de um rival vale "Olé!"', pad: 'Com a bola no pé, aperte <kbd>R3</kbd>: o jogo escolhe o melhor drible sozinho.', ball: 'feet', check: (g, me, b, a) => { if (a.f0 === undefined) a.f0 = me.firulaN || 0; return (me.firulaN || 0) > a.f0; } },
     { t: 'Defesa e fôlego', key: 'Sem a bola, segure <kbd>Z</kbd> (ou Ctrl) para a postura de defesa: você corta passes. <kbd>Espaço</kbd> nela dá um dash. Correr com <kbd>Shift</kbd> gasta o fôlego (barrinha embaixo da mira).', pad: 'Sem a bola, segure <kbd>LB</kbd> para a postura de defesa. <kbd>A</kbd> nela dá um dash. Correr gasta o fôlego.', check: (g, me, b, a, dt) => (a.gd = (a.gd || 0) + (me.guard ? dt : 0)) > 1 },
     { t: 'Carrinho', key: 'Correndo, aperte <kbd>C</kbd> para dar um carrinho. Ele toma a bola de quem estiver com ela.', pad: 'Correndo, aperte <kbd>B</kbd> para dar um carrinho. Ele toma a bola de quem estiver com ela.', check: (g, me) => me.slideT > 0 },
     { t: 'Drible e pulo', key: '<kbd>F</kbd> segurando deixa a bola mais colada; um toque em <kbd>F</kbd> faz um drible rápido. <kbd>Espaço</kbd> pula e cabeceia. Aperte <kbd>Espaço</kbd> para pular.', pad: '<kbd>X</kbd> segurando deixa a bola colada; um toque faz um drible rápido. <kbd>A</kbd> pula e cabeceia. Pule!', check: (g, me) => !me.onGround && me.vel.y > 1 },
@@ -11098,7 +11119,7 @@ FC.UI = (() => {
     if (FC.Touch && FC.Touch.active && !pad) { $('hint').innerHTML = '<b>Celular:</b> dedo na esquerda anda · arraste na direita para olhar · segure CHUTE e solte · empurre o analógico até o fim para correr'; return; }
     $('hint').innerHTML = pad
       ? '<b>Controle:</b> D-pad equipa item, RT usa · RT chute · LT passe · LB chapa · RB trivela · X drible · R3 firula · LB segurado: defesa · B carrinho/bote · A pulo · Y câmera · Start pausa'
-      : '<b>1 / 2</b> equipa item, clique usa · <b>Mouse:</b> esq. chute · dir. passe (segure) · <b>Q</b> chapéu/chapa · <b>E</b> trivela · <b>F</b> drible (segurando o chute: cavadinha) · <b>X</b> firula (sozinho: pedalada · W: carretilha · A/D: elástico · W+A/D: giro · S: puxada) · <b>Z</b> com a bola: ginga · <b>C</b> carrinho (parado: bote) · <b>Z</b> defesa (+Espaço: dash) · <b>T</b> pede a bola · <b>Shift</b> corre (gasta fôlego) · <b>V</b> câmera · <b>R</b> buscar bola · <b>←→</b> girar · <b>Esc</b> pausa';
+      : '<b>1 / 2</b> equipa item, clique usa · <b>Mouse:</b> esq. chute · dir. passe (segure) · <b>Q</b> chapéu/chapa · <b>E</b> trivela · <b>F</b> drible (segurando o chute: cavadinha) · <b>R</b> DRIBLE automático (escolhe sozinho; com A/D ou S você escolhe) · <b>Z</b> com a bola: ginga · <b>C</b> carrinho (parado: bote) · <b>Z</b> defesa (+Espaço: dash) · <b>T</b> pede a bola · <b>Shift</b> corre (gasta fôlego) · <b>V</b> câmera · <b>B</b> buscar bola · <b>←→</b> girar · <b>Esc</b> pausa';
   }
   function padIndicator(on, name) { $('pad').classList.toggle('hidden', !on); if (on) $('pad').textContent = 'Controle conectado'; hint(on); }
   function board(show, rows) {
@@ -11349,7 +11370,7 @@ FC.UI = (() => {
     if (G.tutorial) { FC.UI.toast('Como jogar', 'Siga as instruções na tela', 2200); FC.Tutorial.start(G, () => quit()); } else
     if (G.teamMode) FC.UI.toast(`${G.teamMode} x ${G.teamMode}`, 'Seu time é o AZUL e ataca para a direita. Toque para os companheiros!', 3200); else
     if (G.vsBot) FC.UI.toast('Você x ' + G.bot.name, 'Você ataca para a direita (gol do time LARANJA)', 3000); else
-    FC.UI.toast(G.world.map.title, mode === 'host' ? 'Passe o código da sala para os amigos: ' + G.code : mode === 'client' ? 'Você está no time ' + FC.TEAMS[G.team].name : 'Treino livre · aperte R para buscar a bola');
+    FC.UI.toast(G.world.map.title, mode === 'host' ? 'Passe o código da sala para os amigos: ' + G.code : mode === 'client' ? 'Você está no time ' + FC.TEAMS[G.team].name : 'Treino livre · aperte B para buscar a bola');
     resume();
   }
 
@@ -11846,6 +11867,8 @@ FC.UI = (() => {
     const show = s < 0.995 && !(me.isKeeper || me.gkHold);
     if (show !== stamShown) { stamShown = show; el.classList.toggle('hide', !show); }
     if (show) { el.firstChild.style.transform = `scaleX(${s.toFixed(3)})`; el.classList.toggle('low', !!me.tired || s < 0.25); }
+    { const dp = document.getElementById('dribP'), on = !!me.hasBall && (me.nearFoe || 99) < 3.6 && !(me.firulaCD > 0) && !me.isKeeper;
+      if (on !== dp._on) { dp._on = on; dp.classList.toggle('hide', !on); if (on) dp.textContent = FC.Touch && FC.Touch.active ? 'FIRULA = drible!' : FC.Input.hasPad() ? 'R3 = drible!' : 'R = drible!'; } }
     radT -= dt; if (radT > 0) return; radT = 1 / 15;
     const cv = document.getElementById('radar'), g = cv.getContext('2d'), W = cv.width, H = cv.height, m = G.world.map;
     const pad = 8, sx = (W - pad * 2) / m.L, sz = (H - pad * 2) / m.W;
@@ -11900,12 +11923,13 @@ FC.UI = (() => {
     G.me.rivalDist = rd;
     // adversário mais perto de MIM (para o "Olé!" das firulas)
     {
-      let nf = 99; const mp = G.me.pos, dd = p => Math.hypot(p.x - mp.x, p.z - mp.z);
-      FC.TeamAI.bots.forEach(b => { if (b.team !== G.team) nf = Math.min(nf, dd(b.pos)); });
-      if (G.bot) nf = Math.min(nf, dd(G.bot.pos));
-      G.remotes.forEach(r => { if (r.team !== G.team) nf = Math.min(nf, dd(r.pos)); });
-      G.keepers.forEach(k => { if (k.team !== G.team) nf = Math.min(nf, dd(k.pos)); });
-      G.me.nearFoe = nf;
+      let nf = 99, np = null; const mp = G.me.pos, dd = p => Math.hypot(p.x - mp.x, p.z - mp.z);
+      const chk = p => { const d = dd(p); if (d < nf) { nf = d; np = p; } };
+      FC.TeamAI.bots.forEach(b => { if (b.team !== G.team) chk(b.pos); });
+      if (G.bot) chk(G.bot.pos);
+      G.remotes.forEach(r => { if (r.team !== G.team) chk(r.pos); });
+      G.keepers.forEach(k => { if (k.team !== G.team) chk(k.pos); });
+      G.me.nearFoe = nf; G.me.nearFoePos = np;
     }
     // quem está com a bola nas mãos (goleiro)
     G.ballHeldBy = G.me.gkHold ? 'me' : null;
