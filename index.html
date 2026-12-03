@@ -1451,8 +1451,11 @@ FC.Maps = (() => {
     updaters.push((dt, t) => { uT.value = t; });
   }
 
-  function build(scene, mapId) {
-    const map = FC.MAPS[mapId], grp = new THREE.Group(), r = rng(mapId.length * 1013 + 7);
+  function build(scene, mapId, scale) {
+    // modo times: campo maior (gols um pouco maiores também)
+    const base = FC.MAPS[mapId];
+    const map = scale && scale !== 1 ? Object.assign({}, base, { L: Math.round(base.L * scale), W: Math.round(base.W * scale), goalW: +(base.goalW * Math.min(1.25, 1 + (scale - 1) * 0.5)).toFixed(2) }) : base;
+    const grp = new THREE.Group(), r = rng(mapId.length * 1013 + 7);
     const m = map.boardMargin, FL = map.L + 2 * m, FW = map.W + 2 * m;
     const updaters = [];
     let sun;
@@ -7926,7 +7929,7 @@ FC.Caos = (() => {
       mesh.castShadow = true; mesh.position.set(x, 1, z); scene.add(mesh);
       return { pos: new V3(x, 0, z), mesh, active: true, t: 0, i };
     });
-    if (FC.Net.mode === 'solo' && !G.vsBot) spawnDummies();
+    if (FC.Net.mode === 'solo' && !G.vsBot && !G.teamMode) spawnDummies();   // bonecos de treino só no treino livre
   }
   function hideBox(i) { const b = boxes[i]; if (b && b.active) { b.active = false; b.t = 14; b.mesh.visible = false; } }
 
@@ -8711,6 +8714,18 @@ FC.TeamAI = (() => {
         } else {
           // posição da formação; no ataque, procura espaço vazio
           const h = b.home(map, bp.x, attacking);
+          if (!attacking) {
+            // marcação: cola no rival mais perto da sua posição (do lado do próprio gol)
+            const rivals = S.bots.filter(o => o.team !== b.team && !o.hasBall).map(o => o.pos);
+            if (b.team === 1 && G.me && !G.me.hasBall) rivals.push(G.me.pos);
+            const own = new V3(-b.dir * H, 0, 0);
+            let mk = null, md = 9;
+            for (const r of rivals) { const d = Math.hypot(r.x - h.x, r.z - h.z); if (d < md && S.bots.filter(x => x.team === b.team && x !== b && x.markT === r).length === 0) { md = d; mk = r; } }
+            b.markT = mk;
+            if (mk) { const back = own.clone().sub(mk).setY(0).normalize(); h.copy(mk).setY(0).addScaledVector(back, 1.6); }
+          } else b.markT = null;
+          // nunca fica parado de vez: pequenos ajustes de posição, como jogador de verdade
+          h.x += Math.sin(b.t * 0.7 + b.seed * 2) * 1.2; h.z += Math.cos(b.t * 0.55 + b.seed) * 0.8;
           if (attacking) {
             const o = openness(G, h, b.team);
             if (o < 3) { const nearest = S.bots.filter(x => x.team !== b.team).sort((p, q) => p.pos.distanceTo(h) - q.pos.distanceTo(h))[0]; if (nearest) h.z += Math.sign(h.z - nearest.pos.z || 1) * (3 - o); }
@@ -9662,7 +9677,8 @@ FC.Commentary = (() => {
   function findVoice() {
     try {
       const vs = speechSynthesis.getVoices();
-      voice = vs.find(v => /pt-BR/i.test(v.lang) && /Google|Microsoft|Luciana|Francisca|Daniel|Felipe/i.test(v.name)) || vs.find(v => /pt-BR/i.test(v.lang)) || vs.find(v => /^pt/i.test(v.lang)) || null;
+      // só fala se o aparelho tiver uma voz em PORTUGUÊS (senão sairia com sotaque em inglês)
+      voice = vs.find(v => /^pt[-_]BR/i.test(v.lang) && /Google|Microsoft|Luciana|Francisca|Daniel|Felipe|Antonio|Thalita/i.test(v.name)) || vs.find(v => /^pt[-_]BR/i.test(v.lang)) || vs.find(v => /^pt/i.test(v.lang)) || null;
     } catch (e) { voice = null; }
   }
   if (typeof speechSynthesis !== 'undefined') { findVoice(); try { speechSynthesis.onvoiceschanged = findVoice; } catch (e) { } }
@@ -9687,7 +9703,7 @@ FC.Commentary = (() => {
   const PRIO = { goal: 3, golaco: 3, own: 3, end: 3, save: 2, post: 2, tackle: 1, flick: 1, shot: 0, miss: 1, kickoff: 1, lastmin: 2, comeback: 3, win: 2 };
 
   function speak(text, prio) {
-    if (!on || typeof speechSynthesis === 'undefined') return;
+    if (!on || typeof speechSynthesis === 'undefined' || !voice) return;
     const now = performance.now();
     if (now < busyUntil && prio < 3) return;            // não atropela (gol sempre fala)
     try {
@@ -9732,7 +9748,7 @@ FC.Commentary = (() => {
   }
 
   function setOn(v) { on = !!v; store.set('fc_narr', on); if (!on) try { speechSynthesis.cancel(); } catch (e) { } }
-  return { say, update, setOn, get on() { return on; } };
+  return { say, update, setOn, get on() { return on; }, get hasVoice() { return !!voice; } };
 })();
 
 </script>
@@ -10355,6 +10371,7 @@ FC.UI = (() => {
     $('chNarr').innerHTML = '<button class="chip" data-v="1">Ligado</button><button class="chip" data-v="0">Desligado</button>';
     const markN = () => $('chNarr').querySelectorAll('button').forEach(b => b.classList.toggle('on', (b.dataset.v === '1') === FC.Commentary.on));
     $('chNarr').onclick = e => { const b = e.target.closest('button'); if (!b) return; FC.Commentary.setOn(b.dataset.v === '1'); markN(); }; markN();
+    setTimeout(() => { if (!FC.Commentary.hasVoice) $('chNarr').insertAdjacentHTML('beforeend', '<small class="note" style="display:block">Este aparelho não tem voz em português: o narrador fica mudo.</small>'); }, 2500);
     $('chQuality').onclick = e => { const b = e.target.closest('button'); if (!b) return; FC.settings.quality = b.dataset.v; FC.settings.qualityManual = true; FC.saveSettings(); markQ(); handlers.onQuality && handlers.onQuality(); };
     markQ();
     const V = FC.Audio.vol;
@@ -10562,10 +10579,11 @@ FC.UI = (() => {
   }
   addEventListener('resize', resize); resize();
 
+  const TEAM_SCALE = { 2: 1.12, 3: 1.32, 4: 1.45, 5: 1.6 };
   function loadMap(id) {
     if (G.world) G.world.dispose();
     scene.fog = null;
-    G.world = FC.Maps.build(scene, id);
+    G.world = FC.Maps.build(scene, id, TEAM_SCALE[G.teamMode] || 1);
     FC.Caos.onMap(G.world.map);
     renderer.toneMappingExposure = EXPOSURE[id] || 1;
     buildEnv();
