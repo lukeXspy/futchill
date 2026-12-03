@@ -653,7 +653,7 @@ FC.util = {
    Mostra a versão no menu e avisa quando existe uma versão
    mais nova publicada (lê version.json do site, sem cache).
    ========================================================= */
-FC.VERSION = { n: '3.2', build: '1796314279', date: '03/12/2026' };
+FC.VERSION = { n: '3.3', build: '1796314511', date: '03/12/2026' };
 FC.Version = (() => {
   const dev = FC.VERSION.build.indexOf('__') === 0;
   let shown = false;
@@ -7396,13 +7396,13 @@ FC.Player = (() => {
       const infinite = this.isKeeper || this.gkHold || this.boostT > 0 || this.sweeper;
       const hs0 = Math.hypot(this.vel.x, this.vel.z);
       const wantSprint = inp.sprint && !this.tired && hs0 > 1 && !this.guard;
-      if (wantSprint && !infinite) { this.stam = Math.max(0, this.stam - dt * (this.hasBall ? 0.17 : 0.13)); this.restT = 0; }
+      if (wantSprint && !infinite) { this.stam = Math.max(0, this.stam - dt * (this.hasBall ? 0.085 : 0.065)); this.restT = 0; }
       else { this.restT += dt; if (this.restT > 0.6) this.stam = Math.min(1, this.stam + dt * (hs0 < 1 ? 0.3 : 0.2)); }
       if (infinite) this.stam = Math.min(1, this.stam + dt * 0.5);
       if (this.stam <= 0.001 && !this.tired) { this.tired = true; FC.UI.mini('Sem fôlego! Trote um pouco para recuperar', 1300); }
       if (this.tired && this.stam > 0.35) this.tired = false;
       // explosão: apertar correr com fôlego dá uma arrancada curta (custa estamina)
-      if (inp.pressed.sprint && !this.tired && this.stam > 0.25 && hs0 > 0.5 && !infinite) { this.burstT = 0.45; this.stam -= 0.1; }
+      if (inp.pressed.sprint && !this.tired && this.stam > 0.25 && hs0 > 0.5 && !infinite) { this.burstT = 0.45; this.stam -= 0.05; }
       // ---- POSTURA DE DEFESA (Z / Ctrl): anda de lado, mais devagar, corpo fechado e pronto para cortar a bola
       this.guard = !!inp.guard && !this.hasBall && !this.isKeeper && !this.gkHold && this.onGround && this.slideT <= 0;
       let target = (wantSprint ? C.SPRINT * (this.burstT > 0 ? 1.16 : 1) : C.WALK * (this.tired ? 0.82 : 1)) * surf.grip * (this.boostT > 0 ? 1.45 : 1);
@@ -7450,7 +7450,7 @@ FC.Player = (() => {
       if (this.guard && inp.pressed.jump && !locked) {
         if (this.dashCD <= 0 && this.stam > 0.08) {
           const dw = wish.lengthSq() > 0.01 ? wish.clone().normalize() : r.clone();
-          this.vel.x = dw.x * 10.5; this.vel.z = dw.z * 10.5; this.dashCD = 0.55; this.stam = Math.max(0, this.stam - 0.08); FC.Audio.whoosh();
+          this.vel.x = dw.x * 10.5; this.vel.z = dw.z * 10.5; this.dashCD = 0.55; this.stam = Math.max(0, this.stam - 0.04); FC.Audio.whoosh();
         }
         inp.pressed.jump = false;
       }
