@@ -937,6 +937,90 @@ FC.Tex = (() => {
     return toTex(c);
   }
 
+
+  /* ======== Detalhe realista do piso: textura que se repete a cada ~1,5 m + relevo (normal map) ========
+     A cor é "neutra" (média 0.5) e multiplica o piso grande; o relevo vem da altura desenhada. */
+  function wrapDraw(size, fn) { for (const dx of [-size, 0, size]) for (const dy of [-size, 0, size]) fn(dx, dy); }
+  function heightToNormal(hc, strength) {
+    const S = hc.width, src = hc.getContext('2d').getImageData(0, 0, S, S).data;
+    const out = canvas(S, S), og = out.getContext('2d'), img = og.createImageData(S, S), d = img.data;
+    const H = (x, y) => src[(((y + S) % S) * S + ((x + S) % S)) * 4] / 255;
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+      const dx = (H(x + 1, y) - H(x - 1, y)) * strength, dy = (H(x, y + 1) - H(x, y - 1)) * strength;
+      let nx = -dx, ny = -dy, nz = 1; const l = Math.hypot(nx, ny, nz); nx /= l; ny /= l; nz /= l;
+      const i = (y * S + x) * 4; d[i] = (nx * 0.5 + 0.5) * 255; d[i + 1] = (ny * 0.5 + 0.5) * 255; d[i + 2] = (nz * 0.5 + 0.5) * 255; d[i + 3] = 255;
+    }
+    og.putImageData(img, 0, 0);
+    const t = new THREE.CanvasTexture(out); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = FC.maxAniso || 4; return t;
+  }
+  const detailCache = {};
+  function detail(kind) {
+    if (detailCache[kind]) return detailCache[kind];
+    const S = 512, r = rng(kind.length * 7919 + 3);
+    const col = canvas(S, S), cg = col.getContext('2d');      // cor (neutra ~ cinza 50%)
+    const hei = canvas(S, S), hg = hei.getContext('2d');      // altura (para o relevo)
+    cg.fillStyle = '#808080'; cg.fillRect(0, 0, S, S); hg.fillStyle = '#808080'; hg.fillRect(0, 0, S, S);
+    let strength = 3;
+    if (kind === 'grass' || kind === 'frost') {
+      // milhares de folhas de grama finas, em várias direções, com pontas mais claras
+      for (let i = 0; i < 26000; i++) {
+        const x = r() * S, y = r() * S, len = 5 + r() * 11, a = -Math.PI / 2 + (r() - 0.5) * 1.6;
+        const ex = x + Math.cos(a) * len, ey = y + Math.sin(a) * len, v = r();
+        const c = Math.round(70 + v * 120), hc = Math.round(60 + v * 160);
+        wrapDraw(S, (dx, dy) => {
+          cg.strokeStyle = `rgba(${c},${c},${c},0.55)`; cg.lineWidth = 1 + r() * 1.2;
+          cg.beginPath(); cg.moveTo(x + dx, y + dy); cg.lineTo(ex + dx, ey + dy); cg.stroke();
+          hg.strokeStyle = `rgba(${hc},${hc},${hc},0.7)`; hg.lineWidth = 1.4;
+          hg.beginPath(); hg.moveTo(x + dx, y + dy); hg.lineTo(ex + dx, ey + dy); hg.stroke();
+        });
+      }
+      if (kind === 'frost') for (let i = 0; i < 5000; i++) { const x = r() * S, y = r() * S; cg.fillStyle = `rgba(255,255,255,${0.25 + r() * 0.35})`; cg.fillRect(x, y, 1 + r() * 2, 1 + r() * 2); }
+      strength = 4;
+    } else if (kind === 'concrete') {
+      // agregado do concreto/asfalto: pedrinhas, poros e manchas
+      for (let i = 0; i < 9000; i++) {
+        const x = r() * S, y = r() * S, rad = 0.6 + r() * 2.6, v = r();
+        const c = Math.round(90 + v * 80), hc = Math.round(100 + v * 120);
+        wrapDraw(S, (dx, dy) => { cg.fillStyle = `rgba(${c},${c},${c},0.6)`; cg.beginPath(); cg.arc(x + dx, y + dy, rad, 0, 6.3); cg.fill();
+          hg.fillStyle = `rgba(${hc},${hc},${hc},0.8)`; hg.beginPath(); hg.arc(x + dx, y + dy, rad, 0, 6.3); hg.fill(); });
+      }
+      for (let i = 0; i < 2500; i++) { const x = r() * S, y = r() * S; hg.fillStyle = 'rgba(20,20,20,0.8)'; hg.fillRect(x, y, 1.5, 1.5); cg.fillStyle = 'rgba(40,40,40,0.5)'; cg.fillRect(x, y, 1.5, 1.5); }
+      strength = 2.5;
+    } else if (kind === 'sand') {
+      // ondulações do vento + grãos
+      const img = hg.getImageData(0, 0, S, S), d = img.data;
+      for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+        const u = x / S * Math.PI * 2, v = y / S * Math.PI * 2;
+        const h = 0.5 + 0.22 * Math.sin(u * 3 + Math.sin(v * 2) * 1.3) + 0.1 * Math.sin(u * 7 + v * 2 + Math.sin(u * 2) * 2);
+        const i = (y * S + x) * 4, c = Math.max(0, Math.min(255, h * 255)); d[i] = d[i + 1] = d[i + 2] = c; d[i + 3] = 255;
+      }
+      hg.putImageData(img, 0, 0);
+      cg.globalAlpha = 0.35; cg.drawImage(hei, 0, 0); cg.globalAlpha = 1;
+      for (let i = 0; i < 30000; i++) { const x = r() * S, y = r() * S, v = Math.round(60 + r() * 140); cg.fillStyle = `rgba(${v},${v},${v},0.55)`; cg.fillRect(x, y, 1.3, 1.3); hg.fillStyle = `rgba(${v},${v},${v},0.5)`; hg.fillRect(x, y, 1.3, 1.3); }
+      strength = 2.2;
+    }
+    const map = new THREE.CanvasTexture(col); map.wrapS = map.wrapT = THREE.RepeatWrapping; map.anisotropy = FC.maxAniso || 4;
+    return (detailCache[kind] = { map, normal: heightToNormal(hei, strength) });
+  }
+
+  /* Liga o detalhe no material do piso (shader: cor x detalhe + relevo do detalhe) */
+  function applyDetail(mat, kind, repeatX, repeatY, strength, normalScale) {
+    const d = detail(kind);
+    mat.normalMap = d.normal; mat.normalScale = new THREE.Vector2(normalScale, normalScale);
+    mat.userData.detail = { map: { value: d.map }, rep: { value: new THREE.Vector2(repeatX, repeatY) }, str: { value: strength } };
+    mat.onBeforeCompile = sh => {
+      sh.uniforms.detailMap = mat.userData.detail.map; sh.uniforms.detailRep = mat.userData.detail.rep; sh.uniforms.detailStr = mat.userData.detail.str;
+      sh.fragmentShader = 'uniform sampler2D detailMap; uniform vec2 detailRep; uniform float detailStr;\n' + sh.fragmentShader
+        .replace('#include <map_fragment>', `#include <map_fragment>
+          vec3 dtl = texture2D(detailMap, vUv * detailRep).rgb;
+          vec3 dtl2 = texture2D(detailMap, vUv * detailRep * 0.137 + 0.31).rgb;
+          diffuseColor.rgb *= mix(vec3(1.0), dtl * 2.0, detailStr) * mix(1.0, dtl2.g * 2.0, detailStr * 0.5);`)
+        .replace('texture2D( normalMap, vUv )', 'texture2D( normalMap, vUv * detailRep )');
+    };
+    mat.customProgramCacheKey = () => 'detail-' + kind;
+    mat.needsUpdate = true;
+  }
+
   /* Piso externo (fora do campo), repetido */
   function outer(kind) {
     const c = canvas(512, 512), g = c.getContext('2d'), r = rng(kind.length * 13);
@@ -1073,6 +1157,12 @@ FC.Tex = (() => {
     const c = canvas(512, 256), g = c.getContext('2d');
     g.fillStyle = color; g.fillRect(0, 0, 512, 256);
     drawPattern(g, 512, 256, pattern, trim || '#111');
+    // painéis laterais (do sovaco até a barra), como em uniforme de verdade
+    if (pattern !== 'listras') {
+      g.fillStyle = trim || (lum(color) > 0.6 ? '#1f2937' : '#0f172a'); g.globalAlpha = 0.85;
+      for (const x of [0, 256, 512]) { g.beginPath(); g.moveTo(x - 26, 256); g.lineTo(x - 14, 40); g.lineTo(x + 14, 40); g.lineTo(x + 26, 256); g.fill(); }
+      g.globalAlpha = 1;
+    }
     // tramas sutis
     g.globalAlpha = 0.08;
     for (let y = 0; y < 256; y += 4) { g.fillStyle = y % 8 ? '#000' : '#fff'; g.fillRect(0, y, 512, 2); }
@@ -1139,7 +1229,7 @@ FC.Tex = (() => {
     return toTex(c);
   }
 
-  return { floor, outer, graffiti, windows, ball, jersey, jerseyFace, blockFace, nameTag, lum };
+  return { floor, outer, detail, applyDetail, graffiti, windows, ball, jersey, jerseyFace, blockFace, nameTag, lum };
 })();
 
 </script>
@@ -1273,6 +1363,59 @@ FC.Maps = (() => {
   }
 
   /* ---------------- Construção ---------------- */
+  /* Grama 3D: milhares de tufinhos (instanced), com a cor do próprio gramado embaixo (linhas continuam brancas) e vento */
+  function grassField(grp, map, floorTex, FL, FW, frost, updaters) {
+    const img = floorTex.image, cw = img.width, ch = img.height;
+    const px = img.getContext('2d').getImageData(0, 0, cw, ch).data;
+    // um tufo = 5 folhas finas em volta do centro
+    const pos = [], tip = [], r0 = FC.util.rng(77);
+    for (let b = 0; b < 5; b++) {
+      const a = r0() * Math.PI, ox = (r0() - 0.5) * 0.05, oz = (r0() - 0.5) * 0.05, w = 0.007, h = 0.6 + r0() * 0.4, lean = (r0() - 0.5) * 0.3;
+      const cx = Math.cos(a) * w, cz = Math.sin(a) * w;
+      // as duas faces (frente e verso) com a normal para cima: iluminação igual dos dois lados
+      pos.push(ox - cx, 0, oz - cz, ox + cx, 0, oz + cz, ox + lean * 0.2, h, oz + lean * 0.2);
+      pos.push(ox + cx, 0, oz + cz, ox - cx, 0, oz - cz, ox + lean * 0.2, h, oz + lean * 0.2);
+      tip.push(0, 0, 1, 0, 0, 1);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('tip', new THREE.Float32BufferAttribute(tip, 1));
+    geo.computeVertexNormals();
+    // normais "para cima" iluminam a grama igual ao chão
+    const nrm = geo.attributes.normal; for (let i = 0; i < nrm.count; i++) nrm.setXYZ(i, 0, 1, 0);
+    const mat = new THREE.MeshLambertMaterial();
+    const uT = { value: 0 };
+    mat.onBeforeCompile = sh => {
+      sh.uniforms.uT = uT;
+      sh.vertexShader = 'attribute float tip; uniform float uT; varying float vTip;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+        vTip = tip;
+        vec4 wp = instanceMatrix * vec4(0.0,0.0,0.0,1.0);
+        float sway = sin(uT * 1.7 + wp.x * 0.35 + wp.z * 0.22) * 0.5 + sin(uT * 3.1 + wp.x * 1.3) * 0.25;
+        transformed.x += sway * 0.018 * tip; transformed.z += sway * 0.01 * tip;`);
+      sh.fragmentShader = 'varying float vTip;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+        diffuseColor.rgb *= mix(0.78, 1.08, vTip);`);
+    };
+    const area = map.L * map.W, n = Math.min(85000, Math.round(area * 34));
+    const mesh = new THREE.InstancedMesh(geo, mat, n);
+    mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), ps = new THREE.Vector3(), col = new THREE.Color(), up = new THREE.Vector3(0, 1, 0);
+    const r = FC.util.rng(map.L * 31 + 5), hx = map.L / 2 + 0.6, hz = map.W / 2 + 0.6;
+    for (let i = 0; i < n; i++) {
+      const x = (r() * 2 - 1) * hx, z = (r() * 2 - 1) * hz;
+      const u = (x + FL / 2) / FL, v = (z + FW / 2) / FW;
+      const ix = Math.min(cw - 1, Math.max(0, Math.floor(u * cw))), iy = Math.min(ch - 1, Math.max(0, Math.floor(v * ch))), k = (iy * cw + ix) * 4;
+      col.setRGB(px[k] / 255, px[k + 1] / 255, px[k + 2] / 255).convertSRGBToLinear();
+      const hsc = (frost ? 0.04 : 0.05) + r() * 0.03;
+      ps.set(x, 0.001, z); q.setFromAxisAngle(up, r() * Math.PI * 2); sc.set(1 + r() * 0.6, hsc, 1 + r() * 0.6);
+      m4.compose(ps, q, sc); mesh.setMatrixAt(i, m4); mesh.setColorAt(i, col);
+    }
+    mesh.instanceMatrix.needsUpdate = true; mesh.instanceColor.needsUpdate = true;
+    mesh.frustumCulled = false; mesh.receiveShadow = true;
+    mesh.name = 'grass3d'; mesh.userData.full = n;
+    grp.add(mesh);
+    updaters.push((dt, t) => { uT.value = t; });
+  }
+
   function build(scene, mapId) {
     const map = FC.MAPS[mapId], grp = new THREE.Group(), r = rng(mapId.length * 1013 + 7);
     const m = map.boardMargin, FL = map.L + 2 * m, FW = map.W + 2 * m;
@@ -1282,11 +1425,17 @@ FC.Maps = (() => {
     // piso jogável
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(FL, FW), new THREE.MeshStandardMaterial({ map: FC.Tex.floor(map), roughness: map.surface === 'concrete' ? 0.75 : 0.95 }));
     floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; grp.add(floor);
-    // relevo leve (grama/areia/concreto) usando a própria textura como bump
-    floor.material.bumpMap = floor.material.map; floor.material.bumpScale = map.surface === 'sand' ? 0.035 : map.surface === 'concrete' ? 0.02 : 0.025;
+    // detalhe realista: folhas de grama / grãos de areia / agregado do concreto + relevo de verdade
+    const DET = { grass: [1.3, 0.6, 1.0], frost: [1.3, 0.55, 0.85], concrete: [0.9, 0.35, 0.28], sand: [1.8, 0.6, 1.8] }[map.surface];
+    if (DET && FC.settings.quality !== 'baixa') FC.Tex.applyDetail(floor.material, map.surface, FL / DET[0], FW / DET[0], DET[1], DET[2]);
+    if ((map.surface === 'grass' || map.surface === 'frost') && FC.settings.quality !== 'baixa') {
+      try { grassField(grp, map, floor.material.map, FL, FW, map.surface === 'frost', updaters); } catch (e) { console.warn('grama 3D', e); }
+    }
     const outerKind = { arena: 'grass', street: 'asphalt', beach: 'sand', snow: 'snow' }[mapId];
     const ot = FC.Tex.outer(outerKind); ot.repeat.set(60, 60);
     const outer = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), new THREE.MeshStandardMaterial({ map: ot, roughness: 1 }));
+    { const ok = { grass: 'grass', asphalt: 'concrete', sand: 'sand', snow: 'frost' }[outerKind];
+      if (ok && FC.settings.quality !== 'baixa' && outerKind !== 'snow') FC.Tex.applyDetail(outer.material, ok, 600 / 1.6 / 60, 600 / 1.6 / 60, 0.45, 0.6); }
     outer.rotation.x = -Math.PI / 2; outer.position.y = -0.02; outer.receiveShadow = true; grp.add(outer);
 
     const goals = [goal(map, -1), goal(map, 1)]; goals.forEach(g => grp.add(g));
@@ -1625,7 +1774,7 @@ FC.Avatar = (() => {
 
       // ---------- tronco ----------
       this.torso = new THREE.Group(); this.torso.position.y = 0.98; this.body.add(this.torso);
-      const tp = [[0.075, 0.64], [0.13, 0.6], [0.185, 0.55], [0.2, 0.47], [0.192, 0.36], [0.172, 0.22], [0.158, 0.1], [0.16, 0.0], [0.168, -0.05]];
+      const tp = [[0.075, 0.64], [0.135, 0.605], [0.195, 0.555], [0.21, 0.47], [0.2, 0.36], [0.172, 0.22], [0.154, 0.1], [0.158, 0.0], [0.166, -0.05]];
       const chest = M(lathe(tp, 28, Math.PI / 2), jerseyM); chest.scale.z = 0.66; this.torso.add(chest); this.chest = chest;
       this.shoulders = new THREE.Group(); this.torso.add(this.shoulders);
       const collar = M(new THREE.TorusGeometry(0.068, 0.014, 8, 20), trim); collar.rotation.x = Math.PI / 2; collar.position.y = 0.625; collar.scale.y = 0.8; this.torso.add(collar);
@@ -1633,7 +1782,7 @@ FC.Avatar = (() => {
 
       // ---------- braços ----------
       this.arms = [-1, 1].map(s => {
-        const sh = new THREE.Group(); sh.position.set(s * 0.215, 0.52, 0); this.torso.add(sh);
+        const sh = new THREE.Group(); sh.position.set(s * 0.226, 0.525, 0); this.torso.add(sh);
         const delt = M(new THREE.SphereGeometry(0.068, 16, 12), kit); delt.scale.set(1, 1.05, 0.95); sh.add(delt);
         const sleeve = M(lathe([[0.066, 0], [0.064, -0.08], [0.058, -0.16]], 14), kit); sh.add(sleeve);
         const sl = M(new THREE.TorusGeometry(0.057, 0.006, 6, 16), trim); sl.rotation.x = Math.PI / 2; sl.position.y = -0.158; sh.add(sl);
@@ -1641,6 +1790,7 @@ FC.Avatar = (() => {
         const el = new THREE.Group(); el.position.y = -0.29; sh.add(el);
         const elb = M(new THREE.SphereGeometry(0.038, 10, 8), skin); el.add(elb);
         const fa = M(lathe([[0.038, 0], [0.042, -0.06], [0.034, -0.17], [0.026, -0.25]], 14), skin); el.add(fa);
+        const wb = M(lathe([[0.03, -0.205], [0.032, -0.215], [0.032, -0.245], [0.029, -0.255]], 14), trim); el.add(wb); // munhequeira
         const hand = new THREE.Group(); hand.position.y = -0.27; el.add(hand);
         const palm = M(new THREE.SphereGeometry(0.04, 12, 10), skin); palm.scale.set(0.55, 1.05, 0.95); palm.position.y = -0.03; hand.add(palm);
         const fing = M(new THREE.SphereGeometry(0.03, 10, 8), skin); fing.scale.set(0.5, 1.2, 0.85); fing.position.set(0, -0.075, -0.005); fing.rotation.x = 0.35; hand.add(fing);
@@ -1985,7 +2135,7 @@ FC.Avatar = (() => {
             else { const v = (u - 0.32) / 0.68; rT = lerp(1.3 + p * 0.45, 0.05, ease(v)); rK = lerp(-0.04, -0.25, v) * (1 - v); }
             lT = 0.12; lK = -0.22 - 0.15 * bell(u);
             X.bx = -0.16 * p * bell(u * 1.2); X.ty = 0.35 * (1 - u) - 0.25 * bell(u); X.by = 0.07 * p * bell((u - 0.3) * 2);
-            X.arms = [[-0.2, -0.95 - 0.3 * p, 0.4], [-0.75 * bell(u), 0.5, 0.5]];
+            X.arms = [[-0.15, -1.25 - 0.25 * p, 0.25], [-0.85 * bell(u) - 0.2, 0.75, 0.35]];
             break; }
           case 'pass': { // parte de dentro do pé: perna gira para dentro, movimento curto e preciso
             if (u < 0.4) { const v = u / 0.4; rT = lerp(-0.45, 0.55 + p * 0.3, ease(v)); rK = lerp(-0.6, -0.12, v); }
@@ -2065,6 +2215,11 @@ FC.Avatar = (() => {
       this.arms[1].el.rotation.x = damp('e1', 0.35 + runAmt * 1.0 + Math.max(0, Math.sin(ph)) * 0.3 * runAmt);
       this.arms[0].sh.rotation.z = damp('a0z', -0.14 - this.charge * 0.55 - sb * 0.6 - this.airBlend * 0.5);
       this.arms[1].sh.rotation.z = damp('a1z', 0.14 + this.charge * 0.55 + sb * 0.6 + this.airBlend * 0.5);
+      // conduzindo a bola: um braço aberto para equilíbrio/proteger a bola
+      this.idleT = (sp0 < 0.3 && !act && !a.gk && !a.ball && !this.celeb) ? (this.idleT || 0) + dt : 0;
+      if (!X.arms && a.ball && sp0 > 1.5) X.arms = [[-0.1 + Math.sin(ph) * 0.2, -1.05, 0.35], [Math.sin(ph) * armAmp, 0.18, 0.4 + runAmt * 0.9]];
+      // parado um tempo: cruza os braços
+      if (!X.arms && this.idleT > 4) { const k2 = Math.min(1, (this.idleT - 4) * 2); X.arms = [[0.32 * k2, 0.42 * k2 - 0.14 * (1 - k2), 1.75 * k2 + 0.35 * (1 - k2)], [0.38 * k2, -0.42 * k2 + 0.14 * (1 - k2), 1.7 * k2 + 0.35 * (1 - k2)]]; }
       if (X.arms) { // pose dos braços da ação (x, z do ombro e cotovelo)
         const kA = Math.min(1, dt * 22);
         this.arms[0].sh.rotation.x = damp('a0x', X.arms[0][0], kA); this.arms[0].sh.rotation.z = damp('a0z', X.arms[0][1], kA); this.arms[0].el.rotation.x = damp('e0', X.arms[0][2], kA);
@@ -2615,7 +2770,7 @@ FC.Player = (() => {
       // avatar
       this.avatar.root.position.copy(this.pos);
       this.avatar.root.rotation.y = this.yaw;
-      this.avatar.animate(dt, { speed: Math.hypot(this.vel.x, this.vel.z), charge: this.chargeType ? this.charge : 0, slide: this.slideT > 0, air: !this.onGround && !(this.diveT > 0), pitch: this.pitch, turn: this.turnRate,
+      this.avatar.animate(dt, { speed: Math.hypot(this.vel.x, this.vel.z), charge: this.chargeType ? this.charge : 0, slide: this.slideT > 0, air: !this.onGround && !(this.diveT > 0), pitch: this.pitch, turn: this.turnRate, ball: this.hasBall,
         gk: !!this.isKeeper, hold: !!this.gkHold, dive: this.diveT > 0 ? this.diveDir : 0 });
       this.avatar.setFx(this.fxBits(), dt);
       this.avatar.setKeeper(!!this.isKeeper);
@@ -3001,7 +3156,7 @@ FC.Player = (() => {
       const dy = FC.util.angDiff(this.yaw, this.tYaw) * k; this.yaw += dy;
       this.turnRate = lerp(this.turnRate || 0, dt > 0 ? dy / dt : 0, Math.min(1, dt * 8));
       this.avatar.root.position.copy(this.pos); this.avatar.root.rotation.y = this.yaw;
-      this.avatar.animate(dt, { speed: Math.hypot(s.v[0], s.v[1]), charge: s.ch, slide: !!s.sl || (s.ac === undefined && !!(s.fx & 2)), air: !!s.a && !s.dv, pitch: s.pt, turn: this.turnRate, gk: !!s.gk, hold: !!s.gh, dive: s.dv || 0 });
+      this.avatar.animate(dt, { speed: Math.hypot(s.v[0], s.v[1]), charge: s.ch, slide: !!s.sl || (s.ac === undefined && !!(s.fx & 2)), air: !!s.a && !s.dv, pitch: s.pt, turn: this.turnRate, ball: !!s.hb, gk: !!s.gk, hold: !!s.gh, dive: s.dv || 0 });
       this.avatar.setFx(s.fx || 0, dt);
       this.avatar.setKeeper(!!s.gk);
       if (this.avatar.tag) this.avatar.tag.visible = true;
@@ -3714,7 +3869,7 @@ FC.Bots = (() => {
 
       // ---- visual ----
       this.av.root.position.copy(this.pos); this.av.root.rotation.y = this.yaw;
-      this.av.animate(dt, { speed: Math.hypot(this.vel.x, this.vel.z), slide: this.stun > 0 || this.slideT > 0, air: this.pos.y > 0.05, charge: 0, turn: this.turnRate || 0 });
+      this.av.animate(dt, { speed: Math.hypot(this.vel.x, this.vel.z), slide: this.stun > 0 || this.slideT > 0, air: this.pos.y > 0.05, charge: 0, turn: this.turnRate || 0, ball: this.hasBall });
       this.av.setFx((this.freeze > 0 ? 1 : 0) | (this.stun > 0 ? 2 : 0), dt);
     }
 
@@ -5276,6 +5431,9 @@ FC.UI = (() => {
     }
     if (typeof resize === 'function') resize();
     if (typeof buildEnv === 'function' && G && G.world) buildEnv();
+    // grama 3D: menos folhas na média, nenhuma na baixa
+    const grass = G && G.world && G.world.group.getObjectByName('grass3d');
+    if (grass) { grass.visible = q !== 'baixa'; grass.count = q === 'alta' ? grass.userData.full : Math.round(grass.userData.full * 0.35); }
   }
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
   renderer.outputEncoding = THREE.sRGBEncoding;
