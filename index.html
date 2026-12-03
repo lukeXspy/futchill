@@ -437,11 +437,11 @@ body.touchMode #tut{top:56px;z-index:6}
         <kbd>E</kbd><span>trivela: bola curva para a direita</span>
         <kbd>F</kbd><span>segure: bola mais colada · toque: drible rápido</span>
         <kbd>C</kbd><span>carrinho · <kbd>Espaço</kbd> pulo/cabeceio</span>
-        <kbd>V</kbd><span>câmera 1ª/3ª pessoa · <kbd>B</kbd> buscar bola</span>
+        <kbd>B</kbd><span>buscar bola</span>
         <kbd>Tab</kbd><span>placar · <kbd>M</kbd> música · <kbd>Esc</kbd> pausa</span>
         <kbd>Goleiro</kbd><span>entre na sua área sem goleiro no time: <kbd>Q</kbd>/<kbd>E</kbd> mergulham, encostar agarra, clique esq. chutão, clique dir. reposição com a mão</span>
         <kbd>1</kbd><span>equipa item 1 · <kbd>2</kbd> item 2 · clique esquerdo usa (Modo Caos)</span>
-        <kbd>Controle</kbd><span>D-pad: itens · L move, R olha, RT chuta, LT passa, LB chapa, RB trivela, A pula, B carrinho, X drible, Y câmera, L3 corre</span>
+        <kbd>Controle</kbd><span>D-pad: itens · L move, R olha, RT chuta, LT passa, LB chapa, RB trivela, A pula, B carrinho, X drible, L3 corre</span>
       </div>
     </details>
     <p class="note">Modo Caos: sem juiz. Pegue as caixas <b>?</b> para ganhar itens: jetpack, soco-foguete, raio de gelo, escopeta de ar, bazuca, gancho, ímã, óleo, energético e barreira. Carrinho derruba qualquer um.</p>
@@ -680,7 +680,7 @@ FC.util = {
    Mostra a versão no menu e avisa quando existe uma versão
    mais nova publicada (lê version.json do site, sem cache).
    ========================================================= */
-FC.VERSION = { n: '3.9', build: '1796321875', date: '03/12/2026' };
+FC.VERSION = { n: '4.0', build: '1796322471', date: '03/12/2026' };
 FC.Version = (() => {
   const dev = FC.VERSION.build.indexOf('__') === 0;
   let shown = false;
@@ -6816,6 +6816,39 @@ FC.Avatar = (() => {
       if (a.gk || a.dive || a.slide || this.celeb) { this.leanF *= 0.8; this.leanR *= 0.8; }
     }
 
+    /* ---------- efeitos nos pés: poeira a cada passo, derrapada e pouso ---------- */
+    footFx(dt, a) {
+      const G = FC.game; if (!FC.FX || !G || !G.world || G.state !== 'play' || !this.root.visible || !this._vs) return;
+      const surf = G.world.map.surface;
+      const COL = { grass: ['#dbe9c6', '#aac58f', '#ffffff'], concrete: ['#ddd6cc', '#b8afa4'], sand: ['#f3e0b0', '#d9bf84', '#fff3d6'], frost: ['#ffffff', '#e3ecf6', '#cfe0f2'] }[surf] || ['#ffffff'];
+      const sp = Math.hypot(this._vs.x, this._vs.z), rp = this.root.position, vy = this.root.rotation.y;
+      const rx = Math.cos(vy), rz = -Math.sin(vy);
+      const onGround = rp.y < 0.05 && !a.air;
+      // passo
+      const st = Math.floor(this.phase / Math.PI);
+      if (st !== this._stp) {
+        this._stp = st;
+        if (onGround && sp > 3 && !a.slide && !a.dive) {
+          const s = st % 2 ? 1 : -1, p = { x: rp.x + rx * 0.12 * s, y: 0.05, z: rp.z + rz * 0.12 * s };
+          const big = sp > 6.3;
+          FC.FX.burst(p, Math.round(3 + sp * (big ? 0.9 : 0.5)), COL, 0.7 + sp * 0.13, 0.7, big ? 0.11 : 0.08, big ? 0.6 : 0.45, -0.4, 0, 0.15);
+          if (big && st % 2) FC.FX.ring(p, COL[0], 0.55, 0.32, null, 0.28);
+        }
+      }
+      // derrapada: freada forte ou corte seco correndo
+      this._skid = (this._skid || 0) - dt;
+      if (onGround && sp > 3.8 && (this.leanF < -0.1 || Math.abs(this.leanR) > 0.16) && this._skid <= 0) {
+        this._skid = 0.09;
+        const p = { x: rp.x, y: 0.05, z: rp.z };
+        const d = new THREE.Vector3(-this._vs.x, 0.4, -this._vs.z).normalize();
+        FC.FX.burstDir(p, d, 7, COL, 2.2 + sp * 0.2, 0.9, 0.09, 0.5, 3, 0);
+      }
+      // pouso de pulo
+      const air = this.airBlend > 0.5;
+      if (this._air && !air && onGround) { FC.FX.ring({ x: rp.x, y: 0.05, z: rp.z }, COL[0], 1.0, 0.4, null, 0.4); FC.FX.burst({ x: rp.x, y: 0.06, z: rp.z }, 12, COL, 2.2, 0.5, 0.1, 0.5, -0.2, 0, 0.3); }
+      this._air = air;
+    }
+
     /* ---------- queda (carrinho forte, explosão): cai no chão e levanta ---------- */
     knockdown() {
       if (FC.Audio.thud && FC.camera) { const c = FC.camera.position, r = this.root.position, d = Math.hypot(c.x - r.x, c.z - r.z); if (d < 30) FC.Audio.thud(Math.max(0.15, 1 - d / 30)); }
@@ -6963,6 +6996,7 @@ FC.Avatar = (() => {
       this.lastA = a;
       if (this.tag && FC.camera) { const c = FC.camera.position, r = this.root.position; this.tag.visible = Math.hypot(c.x - r.x, c.z - r.z) > 3.4; }   // nome some de perto: não tapa a visão
       this.bodyDynamics(dt, a);
+      this.footFx(dt, a);
       if (this.blob) {
         if (!this.blob.material.map && FC.blobTex) { this.blob.material.map = FC.blobTex; this.blob.material.color.set('#ffffff'); this.blob.material.needsUpdate = true; }
         const hy = this.root.position.y; this.blob.position.y = -hy + 0.014;
@@ -7606,12 +7640,18 @@ FC.Player = (() => {
       this.onGround = true; this.charge = 0; this.chargeType = null;
       this.slideT = 0; this.slideCD = 0; this.slideDir = new V3();
       this.touchCD = 0; this.headCD = 0; this.bodyCD = 0; this.pendingKick = null;
-      this.kickCount = 0; this.lastKickPower = 0; this.thirdPerson = false; this.bobT = 0;
+      this.kickCount = 0; this.lastKickPower = 0; this.thirdPerson = true; this.bobT = 0;   // sempre em 3ª pessoa
       this.curveMode = 0; this.lastHitAt = -10; this.time = 0;
       // efeitos do Modo Caos
       this.stunT = 0; this.freezeT = 0; this.slipT = 0; this.boostT = 0; this.jetT = 0; this.magnetT = 0; this.dashT = 0; this.shieldT = 0;
       this.dashDir = new V3(); this.jetting = false;
-      this.avatar = new FC.Avatar.Avatar(profile, { firstPerson: true });
+      this.avatar = new FC.Avatar.Avatar(profile, {});
+      // aura no chão enquanto carrega o chute
+      this.aura = new THREE.Group();
+      const am = c => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.7, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+      const ar1 = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.5, 48), am('#ffffff')); ar1.rotation.x = -Math.PI / 2; this.aura.add(ar1);
+      const ar2 = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.6, 6, 1, 0, Math.PI * 1.4), am('#ffffff')); ar2.rotation.x = -Math.PI / 2; this.aura.add(ar2);
+      this.aura.userData = { r1: ar1, r2: ar2 }; this.aura.visible = false; this.aura.renderOrder = 4; scene.add(this.aura);
       scene.add(this.avatar.root);
       this.onHit = null; // callback(vel, spin)
     }
@@ -7633,7 +7673,7 @@ FC.Player = (() => {
       // olhar
       this.turnRate = FC.util.lerp(this.turnRate || 0, dt > 0 ? -inp.lookDX / dt : 0, Math.min(1, dt * 10));
       this.yaw -= inp.lookDX; this.pitch = clamp(this.pitch - inp.lookDY, -1.35, 1.2);
-      if (inp.pressed.cam) { this.thirdPerson = !this.thirdPerson; this.avatar.setFirstPerson(!this.thirdPerson); }
+
 
       // movimento
       for (const k of ['stunT', 'freezeT', 'slipT', 'boostT', 'magnetT', 'dashT']) this[k] = Math.max(0, this[k] - dt);
@@ -7659,7 +7699,7 @@ FC.Player = (() => {
       if (this.stam <= 0.001 && !this.tired) { this.tired = true; FC.UI.mini('Sem fôlego! Trote um pouco para recuperar', 1300); }
       if (this.tired && this.stam > 0.35) this.tired = false;
       // explosão: apertar correr com fôlego dá uma arrancada curta (custa estamina)
-      if (inp.pressed.sprint && !this.tired && this.stam > 0.25 && hs0 > 0.5 && !infinite) { this.burstT = 0.45; this.stam -= 0.05; }
+      if (inp.pressed.sprint && !this.tired && this.stam > 0.25 && hs0 > 0.5 && !infinite) { this.burstT = 0.45; this.stam -= 0.05; if (FC.FX) { FC.FX.ring({ x: this.pos.x, y: 0.05, z: this.pos.z }, '#ffffff', 1.1, 0.35, null, 0.45); FC.FX.burstDir({ x: this.pos.x, y: 0.08, z: this.pos.z }, new V3(-this.vel.x, 0.3, -this.vel.z).normalize(), 12, ['#ffffff', '#e2e8f0'], 3, 1, 0.09, 0.45, 2, 0); } }
       // ---- POSTURA DE DEFESA (Z / Ctrl): anda de lado, mais devagar, corpo fechado e pronto para cortar a bola
       this.guard = !!inp.guard && !this.hasBall && !this.isKeeper && !this.gkHold && this.onGround && this.slideT <= 0;
       // GINGA (Z com a bola): balança o corpo, protege a bola e deixa o marcador indeciso
@@ -7765,6 +7805,19 @@ FC.Player = (() => {
       this.avatar.root.rotation.y = this.yaw;
       this.avatar.animate(dt, { speed: Math.hypot(this.vel.x, this.vel.z), charge: this.chargeType ? this.charge : 0, slide: this.slideT > 0, air: !this.onGround && !(this.diveT > 0), pitch: this.pitch, turn: this.turnRate, ball: this.hasBall,
         gk: !!this.isKeeper, hold: !!this.gkHold, dive: this.diveT > 0 ? this.diveDir : 0, guard: this.guard, ginga: this.ginga, tired: this.tired });
+      { // aura do chute carregando: cresce e muda de cor com a força
+        const au = this.aura, c = this.chargeType ? this.charge : 0;
+        if (au) {
+          au.visible = c > 0.03;
+          if (au.visible) {
+            const U = au.userData, s = 0.7 + c * 0.9, col = c < 0.5 ? new THREE.Color('#ffffff').lerp(new THREE.Color('#fde047'), c * 2) : new THREE.Color('#fde047').lerp(new THREE.Color(this.superShot > 0 ? '#c084fc' : '#ff6a00'), (c - 0.5) * 2);
+            au.position.set(this.pos.x, 0.12, this.pos.z); au.scale.setScalar(s);
+            U.r2.rotation.z += dt * (2 + c * 8);
+            U.r1.material.color.copy(col); U.r2.material.color.copy(col);
+            U.r1.material.opacity = 0.35 + 0.45 * c + 0.1 * Math.sin(this.time * 18); U.r2.material.opacity = 0.25 + 0.5 * c;
+          }
+        }
+      }
       if (this.stunT > 0 && !this._wasStun) this.stunT = Math.max(this.stunT, 0.95);   // dá tempo de cair e levantar
       this._wasStun = this.stunT > 0;
       this.avatar.setFx(this.fxBits(), dt);
@@ -8312,7 +8365,7 @@ FC.Player = (() => {
         cam.lookAt(this.pos.x, this.pos.y + 0.95 + by, this.pos.z);
         return;
       }
-      if (!this.thirdPerson) {
+      if (false) {
         const f = this.forward(new V3());
         const bob = Math.sin(this.bobT * 2) * 0.025 * Math.min(1, hs / 7);
         cam.position.set(this.pos.x, this.pos.y + C.EYE_H - this.eyeDrop + bob, this.pos.z).addScaledVector(f, 0.1);
@@ -9922,8 +9975,9 @@ FC.FX = (() => {
   function attach(sc) {
     if (!pts) create();
     if (scene === sc) return;
-    if (scene) { scene.remove(pts); scene.remove(bolt); }
+    if (scene) { scene.remove(pts); scene.remove(bolt); RINGS.forEach(m => scene.remove(m)); }
     scene = sc; sc.add(pts); sc.add(bolt);
+    if (!RINGS.length) makeRings(); RINGS.forEach(m => sc.add(m));
     clear();
   }
   function clear() { alpha.fill(0); life.fill(0); alive = 0; if (geo) geo.attributes.alpha.needsUpdate = true; if (bolt) bolt.visible = false; }
@@ -9947,6 +10001,43 @@ FC.FX = (() => {
     for (const a of ['position', 'color', 'alpha', 'psize', 'shape']) geo.attributes[a].needsUpdate = true;
   }
 
+  // faíscas numa direção (chute): cone em volta de dir
+  function burstDir(p, dir, n, colors, speed, spread, sz, lifeS, g, shp) {
+    if (!pts) return;
+    for (let i = 0; i < n; i++) {
+      const k = head; head = (head + 1) % MAX; if (life[k] <= 0) alive++;
+      const k3 = k * 3;
+      pos[k3] = p.x; pos[k3 + 1] = p.y; pos[k3 + 2] = p.z;
+      let vx = dir.x + (Math.random() - 0.5) * spread, vy = dir.y + (Math.random() - 0.3) * spread, vz = dir.z + (Math.random() - 0.5) * spread;
+      const l = Math.hypot(vx, vy, vz) || 1, s = speed * (0.4 + Math.random() * 0.8) / l;
+      vel[k3] = vx * s; vel[k3 + 1] = vy * s; vel[k3 + 2] = vz * s;
+      const c = C(colors[i % colors.length]); col[k3] = c.r; col[k3 + 1] = c.g; col[k3 + 2] = c.b;
+      maxLife[k] = life[k] = lifeS * (0.6 + Math.random() * 0.6); grav[k] = g; baseSize[k] = size[k] = sz * (0.6 + Math.random() * 0.7); shape[k] = shp || 0; alpha[k] = 1;
+    }
+    for (const a of ['position', 'color', 'alpha', 'psize', 'shape']) geo.attributes[a].needsUpdate = true;
+  }
+
+  // anéis (onda de choque do chute, poeira no chão, aura do chute carregando)
+  const RINGS = []; let ringGeo = null, ringI = 0;
+  function makeRings() {
+    ringGeo = new THREE.RingGeometry(0.72, 1, 48);
+    for (let i = 0; i < 18; i++) {
+      const m = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+      m.visible = false; m.frustumCulled = false; m.renderOrder = 4; m.userData = { t: 0, dur: 1, r0: 0.1, r1: 1, op: 1 };
+      RINGS.push(m);
+    }
+  }
+  function ring(p, color, r1, dur, normal, op) {
+    if (!scene) return;
+    const m = RINGS[ringI]; ringI = (ringI + 1) % RINGS.length;
+    m.position.set(p.x, Math.max(0.13, p.y), p.z);
+    if (normal) m.quaternion.setFromUnitVectors(UPZ, normal); else m.quaternion.setFromUnitVectors(UPZ, UPY);
+    m.material.color.set(color); m.visible = true;
+    Object.assign(m.userData, { t: 0, dur, r0: 0.08, r1, op: op || 0.85 });
+    m.scale.setScalar(0.08);
+  }
+  const UPZ = new THREE.Vector3(0, 0, 1), UPY = new THREE.Vector3(0, 1, 0);
+
   function lightning(from, to) {
     if (!bolt) return;
     const a = bolt.geometry.attributes.position.array;
@@ -9962,6 +10053,13 @@ FC.FX = (() => {
 
   function update(dt) {
     if (!pts) return;
+    for (const m of RINGS) {
+      if (!m.visible) continue;
+      const u = m.userData; u.t += dt; const k = u.t / u.dur;
+      if (k >= 1) { m.visible = false; continue; }
+      const e = 1 - Math.pow(1 - k, 3);
+      m.scale.setScalar(u.r0 + (u.r1 - u.r0) * e); m.material.opacity = u.op * (1 - k) * (1 - k);
+    }
     if (FC._renderer) mat.uniforms.uH.value = FC._renderer.domElement.height || 800;
     if (bolt.visible) { const u = bolt.userData; u.t += dt; const k = u.t / u.life; bolt.material.opacity = Math.max(0, 1 - k) * (Math.random() < 0.5 ? 1 : 0.3); if (k >= 1) bolt.visible = false; }
     if (alive <= 0) return;
@@ -9987,12 +10085,12 @@ FC.FX = (() => {
   function prewarm(renderer, camera) {
     if (!pts || !scene) return;
     try {
-      bolt.visible = true; alpha[0] = 1;
+      bolt.visible = true; alpha[0] = 1; RINGS.forEach(m => m.visible = true);
       renderer.compile(scene, camera);
     } catch (e) { }
-    bolt.visible = false; alpha[0] = 0;
+    bolt.visible = false; alpha[0] = 0; RINGS.forEach(m => m.visible = false);
   }
-  return { attach, burst, lightning, update, clear, prewarm, get alive() { return alive; } };
+  return { attach, burst, burstDir, ring, lightning, update, clear, prewarm, get alive() { return alive; } };
 })();
 
 </script>
@@ -10308,9 +10406,26 @@ FC.ShotFx = (() => {
   }
 
   /* rastro: liga sozinho quando a bola está rápida */
+  // efeito de chute (para qualquer jogador: detecta o "tranco" de velocidade da bola)
+  const lastV = new V3(), lastP = new V3(); let kickCD = 0;
+  const KCOL = kmh => kmh >= 100 ? ['#c084fc', '#e9d5ff', '#a855f7'] : kmh >= 90 ? ['#ff7a1a', '#ffb347', '#ffe08a'] : kmh >= 60 ? ['#fde047', '#fff3b0', '#ffffff'] : ['#ffffff', '#e2e8f0'];
+  function kickFx(ball, dt) {
+    kickCD -= dt;
+    const v = ball.vel, p = ball.mesh.position, dv = Math.hypot(v.x - lastV.x, v.y - lastV.y, v.z - lastV.z), moved = p.distanceTo(lastP);
+    if (FC.FX && kickCD <= 0 && dv > 8 && v.length() > 9 && moved < 1.5 && !ball.frozen) {
+      kickCD = 0.12;
+      const sp = v.length(), kmh = sp * 3.6, cols = KCOL(kmh), dir = v.clone().normalize();
+      FC.FX.ring(p, cols[0], 0.45 + sp * 0.03, 0.3, dir, 0.9);                       // onda de choque no sentido do chute
+      if (p.y < 0.7) FC.FX.ring({ x: p.x, y: 0.04, z: p.z }, cols[1] || cols[0], 0.9 + sp * 0.05, 0.45, null, 0.55);   // anel no chão
+      FC.FX.burstDir(p, dir, Math.round(10 + sp * 0.8), cols, 5 + sp * 0.3, 0.8, 0.11, 0.4, 4, 0);
+      FC.FX.burstDir(p, dir.clone().negate().setY(0.3), Math.round(4 + sp * 0.2), ['#ffffff', cols[0]], 2 + sp * 0.06, 1.2, 0.06, 0.3, 3, 0);
+    }
+    lastV.copy(v); lastP.copy(p);
+  }
   function update(ball, dt) {
     if (!trail) return;
     updateMarker(ball);
+    kickFx(ball, dt);
     const sp = ball.vel.length(), curve = Math.abs(ball.spin.y);
     if (sp > 13 && !ball.frozen) active = 0.25; else active -= dt;
     const on = active > 0;
@@ -10948,7 +11063,7 @@ FC.Touch = (() => {
     { a: 'sprint', t: 'CORRER', c: 'sm tog', k: 'sprint' }
   ];
   const TOP = [
-    { a: 'pause', t: '❚❚' }, { a: 'cam', t: '🎥' }, { a: 'reset', t: '⚽' },
+    { a: 'pause', t: '❚❚' }, { a: 'reset', t: '⚽' },
     { a: 'item1', t: '1' }, { a: 'item2', t: '2' }, { a: 'item3', t: '3' }
   ];
   let sprintOn = false;
@@ -11298,8 +11413,8 @@ FC.UI = (() => {
     const el = $('hint'); el.style.opacity = 1; clearTimeout(hintT); hintT = setTimeout(() => { el.style.opacity = 0; }, 15000);
     if (FC.Touch && FC.Touch.active && !pad) { $('hint').innerHTML = '<b>Celular:</b> dedo na esquerda anda · arraste na direita para olhar · segure CHUTE e solte · empurre o analógico até o fim para correr'; return; }
     $('hint').innerHTML = pad
-      ? '<b>Controle:</b> D-pad equipa item, RT usa · RT chute · LT passe · LB chapa · RB trivela · X drible · R3 firula · LB segurado: defesa · B carrinho/bote · A pulo · Y câmera · Start pausa'
-      : '<b>1 / 2</b> equipa item, clique usa · <b>Mouse:</b> esq. chute · dir. passe (segure) · <b>Q</b> chapéu/chapa · <b>E</b> trivela · <b>F</b> drible (segurando o chute: cavadinha) · <b>R</b> DRIBLE automático: caneta, meia-lua, pedalada, finta, giro, elástico (com A/D ou S você escolhe) · <b>Z</b> com a bola: ginga · <b>C</b> carrinho (parado: bote) · <b>Z</b> defesa (+Espaço: dash) · <b>T</b> pede a bola · <b>Shift</b> corre (gasta fôlego) · <b>V</b> câmera · <b>B</b> buscar bola · <b>←→</b> girar · <b>Esc</b> pausa';
+      ? '<b>Controle:</b> D-pad equipa item, RT usa · RT chute · LT passe · LB chapa · RB trivela · X drible · R3 firula · LB segurado: defesa · B carrinho/bote · A pulo · Start pausa'
+      : '<b>1 / 2</b> equipa item, clique usa · <b>Mouse:</b> esq. chute · dir. passe (segure) · <b>Q</b> chapéu/chapa · <b>E</b> trivela · <b>F</b> drible (segurando o chute: cavadinha) · <b>R</b> DRIBLE automático: caneta, meia-lua, pedalada, finta, giro, elástico (com A/D ou S você escolhe) · <b>Z</b> com a bola: ginga · <b>C</b> carrinho (parado: bote) · <b>Z</b> defesa (+Espaço: dash) · <b>T</b> pede a bola · <b>Shift</b> corre (gasta fôlego) · <b>B</b> buscar bola · <b>←→</b> girar · <b>Esc</b> pausa';
   }
   function padIndicator(on, name) { $('pad').classList.toggle('hidden', !on); if (on) $('pad').textContent = 'Controle conectado'; hint(on); }
   function board(show, rows) {
