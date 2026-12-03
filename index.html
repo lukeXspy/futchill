@@ -6018,7 +6018,7 @@ FC.Model = (() => {
         const a = mixer.clipAction(clips[n]); a.play(); a.setEffectiveWeight(k === 'idle' ? 1 : 0); acts[k] = a;
       }
     }
-    return { model, bones, rest, H, mat: bodyMat, skinned, mixer, acts, w: { legs: 0, arms: 0, torso: 0, head: 0 }, ph: Math.random() };
+    return { model, bones, rest, H, mat: bodyMat, skinned, mixer, acts, w: { legL: 0, legR: 0, arms: 0, torso: 0 }, ph: Math.random() };
   }
 
   /* aplica as rotações dos "ossos fantasma" do jogo no esqueleto do modelo */
@@ -6060,9 +6060,10 @@ FC.Model = (() => {
     if (M.mixer) {
       locomotion(M, dt || 0, a, av);
       // quanto da pose do jogo entra em cada parte do corpo
-      const t = av.procT || { legs: 1, arms: 1, torso: 1 }, k = Math.min(1, (dt || 0) * 14);
-      M.w.legs = lerpW(M.w.legs, t.legs, k); M.w.arms = lerpW(M.w.arms, t.arms, k); M.w.torso = lerpW(M.w.torso, t.torso, k);
-    } else { M.w.legs = M.w.arms = M.w.torso = 1; }
+      const t = av.procT || { legL: 1, legR: 1, arms: 1, torso: 1 };
+      // entra rápido (o lance é curto) e sai devagar (volta natural para a corrida)
+      for (const n of ['legL', 'legR', 'arms', 'torso']) { const w = M.w[n] || 0, k = Math.min(1, (dt || 0) * (t[n] > w ? 26 : 7)); M.w[n] = lerpW(w, t[n], k); }
+    } else { M.w.legL = M.w.legR = M.w.arms = M.w.torso = 1; }
     const W = M.w;
     const Rh = qOf(av.hips), T = qOf(av.torso), Hd = qOf(av.head);
     BW = W.torso;
@@ -6081,9 +6082,8 @@ FC.Model = (() => {
       setBone(M, 'upperarm_' + s, qOf(arm.sh).multiply(H));
       setBone(M, 'lowerarm_' + s, H.clone().invert().multiply(qOf(arm.el)).multiply(H));
     });
-    BW = W.legs;
     [['l', 0, M.H.legL], ['r', 1, M.H.legR]].forEach(([s, i, H]) => {
-      const leg = av.legs[i];
+      const leg = av.legs[i]; BW = i ? W.legR : W.legL;
       setBone(M, 'thigh_' + s, qOf(leg.thigh).multiply(H));
       setBone(M, 'calf_' + s, H.clone().invert().multiply(qOf(leg.knee)).multiply(H));
       setBone(M, 'foot_' + s, H.clone().invert().multiply(qOf(leg.ankle)).multiply(H));
@@ -6108,7 +6108,7 @@ FC.Avatar = (() => {
   // cores informadas em sRGB (hex) -> espaço linear, para a pele e o uniforme saírem com a cor certa
   const mat = (c, o) => new THREE.MeshStandardMaterial(Object.assign({ color: new THREE.Color(c).convertSRGBToLinear(), roughness: 0.75 }, o || {}));
 
-  const ACT_DUR = { shoot: 0.34, pass: 0.3, flick: 0.32, volley: 0.42, header: 0.32, dribble: 0.26, land: 0.24, throw: 0.5, stumble: 0.7 };
+  const ACT_DUR = { shoot: 0.34, pass: 0.3, flick: 0.46, volley: 0.42, header: 0.32, dribble: 0.26, land: 0.24, throw: 0.5, stumble: 0.7 };
   const ACT_IDS = Object.keys(ACT_DUR);
   const LEG_ACT = { shoot: 1, pass: 1, flick: 1, volley: 1 };
   const ALL = []; // avatares criados (para trocar pelo modelo 3D quando ele terminar de carregar)
@@ -6610,10 +6610,13 @@ FC.Avatar = (() => {
             X.rZ = -0.42 * bell(u); X.rA = 0.5 * bell(u); lT = 0.05; lK = -0.25;
             X.ty = -0.25 * bell(u); X.arms = [[0.1, -0.55, 0.45], [-0.15, 0.4, 0.45]];
             break; }
-          case 'flick': { // calcanhar/peito do pé levanta a bola: joelho dobra e o pé sobe
-            rT = lerp(0.1, 0.45, bell(u)); rK = -0.2 - 1.3 * bell(u); X.rA = -0.7 * bell(u);
-            lK = -0.3; X.by = 0.04 * bell(u); X.bx = -0.06 * bell(u);
-            X.arms = [[0.2, -0.6, 0.5], [0.2, 0.6, 0.5]];
+          case 'flick': { // chapéu: a ponta do pé entra embaixo da bola e levanta para cima
+            if (u < 0.3) { const v = ease(u / 0.3); rT = lerp(0.05, -0.15, v); rK = lerp(-0.2, -0.55, v); X.rA = lerp(0, -0.35, v); }
+            else if (u < 0.65) { const v = ease((u - 0.3) / 0.35); rT = lerp(-0.15, 0.85, v); rK = lerp(-0.55, -0.25, v); X.rA = lerp(-0.35, 0.55, v); }
+            else { const v = ease((u - 0.65) / 0.35); rT = lerp(0.85, 0.05, v); rK = lerp(-0.25, -0.15, v); X.rA = lerp(0.55, 0, v); }
+            lK = -0.25 - 0.15 * bell(u); lT = 0.08;
+            X.bx = -0.1 * bell(u); X.by = 0.02 * bell(u); X.ty = 0.12 * bell(u);
+            X.arms = [[0.15, -0.45 - 0.2 * bell(u), 0.5], [0.1, 0.4 + 0.2 * bell(u), 0.5]];
             break; }
           case 'volley': { // voleio: corpo deita para trás, perna de apoio dobrada, chute alto
             if (u < 0.35) { const v = u / 0.35; rT = lerp(-0.6, 1.75, v * v); rK = lerp(-1.3, -0.05, v); }
@@ -6684,7 +6687,6 @@ FC.Avatar = (() => {
       this.arms[1].sh.rotation.z = damp('a1z', 0.14 + this.charge * 0.55 + sb * 0.6 + this.airBlend * 0.5);
       // conduzindo a bola: um braço aberto para equilíbrio/proteger a bola
       this.idleT = (sp0 < 0.3 && !act && !a.gk && !a.ball && !this.celeb) ? (this.idleT || 0) + dt : 0;
-      if (!X.arms && a.ball && sp0 > 1.5) X.arms = [[-0.1 + Math.sin(ph) * 0.2, -1.05, 0.35], [Math.sin(ph) * armAmp, 0.18, 0.4 + runAmt * 0.9]];
       // parado um tempo: cruza os braços
       if (!X.arms && this.idleT > 4) { const k2 = Math.min(1, (this.idleT - 4) * 2); X.arms = [[0.32 * k2, 0.42 * k2 - 0.14 * (1 - k2), 1.75 * k2 + 0.35 * (1 - k2)], [0.38 * k2, -0.42 * k2 + 0.14 * (1 - k2), 1.7 * k2 + 0.35 * (1 - k2)]]; }
       if (X.arms) { // pose dos braços da ação (x, z do ombro e cotovelo)
@@ -6698,8 +6700,10 @@ FC.Avatar = (() => {
       // quadril gira com a passada e o tronco compensa; inclina na curva e na corrida
       const bob = sp > 0.3 ? Math.abs(Math.sin(ph)) * 0.045 * runAmt : 0.006 * breath;
       const kB = act ? Math.min(1, dt * 20) : kSoft;
-      this.body.position.y = damp('by', bob - sb * 0.45 + X.by, 0.5);
-      this.body.rotation.x = damp('bx', -runAmt * 0.16 + sb * 0.95 + this.charge * 0.08 + X.bx, kB);
+      // no modelo 3D a animação já balança e inclina o corpo: aqui só um toque a mais
+      const m3 = this.m3d ? 1 : 0;
+      this.body.position.y = damp('by', bob * (1 - m3) - sb * 0.45 + X.by, 0.5);
+      this.body.rotation.x = damp('bx', -runAmt * (m3 ? 0.04 : 0.16) + sb * 0.95 + this.charge * 0.08 + X.bx, kB);
       this.body.rotation.z = damp('bz', -turn * 0.06 * (0.3 + runAmt) + X.bz, kB);
       this.hips.rotation.y = damp('hy', Math.sin(ph) * 0.18 * runAmt);
       this.torso.rotation.y = damp('ty', -Math.sin(ph) * 0.14 * runAmt - this.charge * 0.3 + X.ty, kick ? kFast : kB);
@@ -6736,13 +6740,18 @@ FC.Avatar = (() => {
       if (this.m3d) {
         // onde a pose do jogo manda (o resto vem das animações de andar/correr do modelo)
         const gk = a.gk || a.hold || a.dive, cel = !!this.celeb && this.celeb.id !== 'danca';
-        const legAct = act && (LEG_ACT[act.n] || act.n === 'land' || act.n === 'stumble' || act.n === 'dribble');
-        const busy = legAct || this.charge > 0.02 || this.slideBlend > 0.05 || gk || cel;
-        this.procT = {
-          legs: busy ? 1 : 0,
-          torso: busy || (act && act.n === 'header') || (act && act.n === 'throw') ? 1 : 0,
-          arms: busy || X.arms ? 1 : 0
-        };
+        // quanto de cada parte do corpo sai da animação natural para fazer o lance
+        const W = { legL: 0, legR: 0, torso: 0, arms: 0 };
+        const mx = (l, r, t, ar) => { W.legL = Math.max(W.legL, l); W.legR = Math.max(W.legR, r); W.torso = Math.max(W.torso, t); W.arms = Math.max(W.arms, ar); };
+        if (gk || cel || this.slideBlend > 0.05) mx(1, 1, 1, 1);
+        if (this.charge > 0.02) { const c = Math.min(1, this.charge * 2.5); mx(0, 0.9 * c, 0.35 * c, 0.4 * c); }
+        if (act) {
+          const PW = { shoot: [0.7, 1, 0.8, 0.8], volley: [1, 1, 1, 1], pass: [0.35, 1, 0.5, 0.4], flick: [0.3, 1, 0.45, 0.35], dribble: [0.55, 0.55, 0.6, 0.45],
+            land: [0.8, 0.8, 0.5, 0.3], stumble: [1, 1, 1, 1], header: [0, 0, 1, 0.9], throw: [0.3, 0.3, 1, 1] }[act.n];
+          if (PW) mx(...PW);
+        }
+        if (this.idleT > 4 && !act) mx(0, 0, 0, 1);   // braços cruzados parado
+        this.procT = W;
         FC.Model.apply(this, dt, a);
       }
     }
