@@ -277,6 +277,9 @@ body.touchMode #hint{display:none}
 body.touchMode #slots{bottom:auto;top:118px}
 body.touchMode #power{bottom:auto;top:40%}
 body.touchMode #tut{top:56px;z-index:6}
+#saveModal{position:fixed;inset:0;z-index:31;display:grid;place-items:center;background:rgba(4,6,12,.65);backdrop-filter:blur(5px)}
+#saveModal .panel{width:min(520px,94vw)}#saveTx{width:100%;box-sizing:border-box;background:#0b1020;color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:8px;font:12px monospace;margin:8px 0}
+#saveModal .fbtns{display:flex;gap:8px}
 </style>
 </head>
 <body>
@@ -349,7 +352,9 @@ body.touchMode #tut{top:56px;z-index:6}
     <div class="field"><label>Modo de jogo</label><div class="row" id="chMode"></div><div class="note" id="modeNote"></div></div>
     <div class="modes">
       <button class="btn main" id="bSolo">Treino livre (solo)</button>
+      <div class="botrow"><button class="btn main" id="bTeam">⚽ Times com bots</button><div class="row" id="chSize"></div></div>
       <div class="botrow"><button class="btn" id="bBot">Jogar contra bot (1v1)</button><div class="row" id="chLevel"></div></div>
+      <button class="btn sea" id="bQuick">🌎 Jogar online (partida rápida)</button>
       <button class="btn sea" id="bHost">Criar sala com os amigos</button>
       <div class="join"><input id="jCode" type="text" maxlength="5" placeholder="CÓDIGO" aria-label="Código da sala"><button class="btn" id="bJoin">Entrar</button></div>
     </div>
@@ -403,6 +408,12 @@ body.touchMode #tut{top:56px;z-index:6}
 
 <!-- LOJA -->
 <div id="pBanner" class="pb"></div>
+<div id="saveModal" class="hidden"><div class="panel">
+  <h2 id="saveT">Seu código de progresso</h2>
+  <p id="saveP" class="note"></p>
+  <textarea id="saveTx" rows="5" spellcheck="false"></textarea>
+  <div class="fbtns"><button class="btn main" id="bSaveGo">Copiar</button><button class="btn" id="bSaveX">Fechar</button></div>
+</div></div>
 <div id="daily" class="hidden"><div class="panel">
   <div class="ftag">PRÊMIO DO DIA</div>
   <div id="dStreak"></div>
@@ -444,6 +455,8 @@ body.touchMode #tut{top:56px;z-index:6}
     <div class="set" id="mapSet"><span>Campo</span><select id="mapSel"></select></div>
     <h3 class="sethead">Vídeo</h3>
     <div class="set"><span>Qualidade gráfica</span><div class="row" id="chQuality"></div></div>
+    <div class="set"><span>Narrador</span><div class="row" id="chNarr"></div></div>
+    <div class="set"><span>Progresso</span><div class="row"><button class="chip" id="bSaveOut">Levar para outro aparelho</button><button class="chip" id="bSaveIn">Colar código</button></div></div>
     <div class="set"><span>Tela cheia</span><button class="chip" id="bFull">Desligada</button></div>
     <div class="set"><span>Mostrar FPS</span><button class="chip" id="bFps">Não</button></div>
     <h3 class="sethead">Som</h3>
@@ -768,6 +781,27 @@ FC.Audio = (() => {
   // torcida: "uhhh" em chute na trave / grande defesa
   function uh(mapId) { if (!ctx) return; const p = mapId === 'arena' ? 0.35 : 0.14; burst('bandpass', 420, p, 0.15, 1.3, ambBus, 1.2); burst('bandpass', 700, p * 0.6, 0.2, 1.0, ambBus, 1.4); }
   function ui() { tone(660, 'sine', 0.06, 0.003, 0.08); }
+  // torcida empolgada: um ruído contínuo que sobe quando a bola chega perto do gol
+  let tenseG = null, tenseMap = '';
+  function tension(level, mapId) {
+    if (!ctx) return;
+    const k = { arena: 0.55, street: 0.18, beach: 0.16, snow: 0.1 }[mapId] || 0.2;
+    if (!tenseG || tenseMap !== mapId) {
+      if (!tenseG) {
+        const n = noiseSrc(true), bp = ctx.createBiquadFilter(); tenseG = ctx.createGain();
+        bp.type = 'bandpass'; bp.frequency.value = 760; bp.Q.value = 0.7; tenseG.gain.value = 0;
+        n.connect(bp); bp.connect(tenseG); tenseG.connect(ambBus); n.start();
+      }
+      tenseMap = mapId;
+    }
+    tenseG.gain.setTargetAtTime(Math.max(0, Math.min(1, level)) * k, ctx.currentTime, 0.35);
+  }
+  // vaia (grave, ondulando)
+  function boo(mapId) {
+    if (!ctx) return; const p = mapId === 'arena' ? 0.3 : 0.1;
+    burst('bandpass', 260, p, 0.3, 1.6, ambBus, 2.5); burst('bandpass', 340, p * 0.7, 0.35, 1.4, ambBus, 3);
+  }
+  function applause(mapId) { if (!ctx) return; const p = mapId === 'arena' ? 0.3 : 0.12; for (let i = 0; i < 6; i++) setTimeout(() => burst('highpass', 2200, p * (0.6 + Math.random() * 0.4), 0.01, 0.25, ambBus), i * 90 + Math.random() * 60); }
   // fanfarras curtas (arpejos) para nível, missão e conquista
   function arp(notes, step, type, peak) {
     if (!ctx) return;
@@ -789,7 +823,7 @@ FC.Audio = (() => {
   }
   // pausa todo o som (jogo em segundo plano)
   function suspend(on) { if (!ctx) return; try { on ? ctx.suspend() : ctx.resume(); } catch (e) { } }
-  return { fanfare, levelUp, setVolume, suspend, vol, init, uh, zap, launch, boom, shot, hook, whoosh, pickup, drop, slip, jet, setAmbient, setMusic, isMusic: () => musicOn, kick, touch, bounce, post, net, wall, whistle, goal, ui };
+  return { tension, boo, applause, fanfare, levelUp, setVolume, suspend, vol, init, uh, zap, launch, boom, shot, hook, whoosh, pickup, drop, slip, jet, setAmbient, setMusic, isMusic: () => musicOn, kick, touch, bounce, post, net, wall, whistle, goal, ui };
 })();
 
 </script>
@@ -7269,7 +7303,7 @@ FC.Player = (() => {
     }
     fxBits() { return (this.freezeT > 0 ? 1 : 0) | (this.stunT > 0 ? 2 : 0) | (this.jetting ? 4 : 0) | (this.boostT > 0 ? 8 : 0) | (this.magnetT > 0 ? 16 : 0); }
 
-    cancelCharge() { this.chargeType = null; this.charge = 0; FC.ShotFx && FC.ShotFx.hideAim(); }
+    cancelCharge() { this.chargeType = null; this.charge = 0; this.chipShot = false; FC.ShotFx && FC.ShotFx.hideAim(); }
 
     /* linha de mira: mostra para onde o chute vai (sem o erro aleatório) */
     previewShot(ball, f) {
@@ -7302,8 +7336,11 @@ FC.Player = (() => {
         if (before < 1 && this.charge >= 1) { FC.Audio.ui && FC.Audio.ui(); FC.Input.rumble(0.15, 60); }
         this.previewShot(ball, f);
         const held = this.chargeType === 'shoot' ? inp.shoot : inp.pass;
+        // CAVADINHA: segurando o chute, aperte F (drible) — a bola sobe por cima do goleiro
+        if (this.chargeType === 'shoot' && inp.pressed.dribble && !this.chipShot) { this.chipShot = true; FC.UI.mini('Cavadinha!', 900); }
         if (!held) {
-          this.pendingKick = { type: this.chargeType, power: Math.max(0.08, this.charge), curve: this.curveMode, t: 0.085 };
+          this.pendingKick = { type: this.chargeType, power: Math.max(0.08, this.charge), curve: this.curveMode, t: 0.085, chip: !!this.chipShot };
+          this.chipShot = false;
           FC.ShotFx && FC.ShotFx.hideAim();
           this.avatar.play(this.gkHold ? (this.pendingKick.type === 'shoot' ? 'shoot' : 'throw') : this.pendingKick.type === 'pass' ? 'pass' : 'shoot', this.pendingKick.power);
           this.kickCount++; this.lastKickPower = this.pendingKick.power;
@@ -7366,7 +7403,15 @@ FC.Player = (() => {
       } else if (!this.pendingKick && this.touchCD <= 0 && footY < (this.passTarget > 0 ? 0.95 : 0.6) && myBallDist < C.PLAYER_R + R + (this.passTarget > 0 ? 0.7 : 0.45) && this.slideT <= 0) {
         // domina: só se a bola não vier rápida demais (passe do goleiro: domínio facilitado)
         const rv = Math.hypot(ball.vel.x - this.vel.x, ball.vel.z - this.vel.z);
-        if (rv < (this.passTarget > 0 ? 22 : 11) + (inp.dribble ? 4 : 0)) {
+        const lim = (this.passTarget > 0 ? 22 : 11) + (inp.dribble ? 4 : 0);
+        if (rv >= lim && rv < lim + 12 && this.touchCD <= 0) {
+          // DOMÍNIO: bola forte demais para grudar -> amortece no pé (primeiro toque) e domina logo depois
+          const k2 = clamp((rv - lim) / 12, 0, 1);
+          ball.vel.x = this.vel.x + (ball.vel.x - this.vel.x) * (0.12 + 0.25 * k2); ball.vel.z = this.vel.z + (ball.vel.z - this.vel.z) * (0.12 + 0.25 * k2);
+          ball.vel.y = Math.min(ball.vel.y, 1.2); ball.lastTouch = 'me'; FC.Audio.touch(); this.touchCD = 0.1;
+          if (this.onHit) this.onHit(ball);
+        } else
+        if (rv < lim) {
           if (this.passTarget > 0) { ball.vel.y = 0; this.passTarget = 0; FC.UI.mini('Dominou!', 900); } this.hasBall = true; FC.Audio.touch(); this.sendT = 0; this.ballTarget = null; }
       }
       if (this.hasBall) {
@@ -7422,7 +7467,7 @@ FC.Player = (() => {
       this.hasBall = false; this.touchCD = 1.0; this.chapeuT = 2.6; this.flickT = 2.4;
       this.applyHit(ball, v, new V3(), 0.12, true);
       this.flickTouch = ball.lastTouch;
-      this.avatar.play('flick', 0.4);
+      this.avatar.play('flick', 0.4); if (FC.Commentary && Math.random() < 0.4) FC.Commentary.say('flick');
       FC.UI.mini('Bola no ar! Pule (Espaço) e segure o chute para o voleio · Q de novo = mais um toque', 1800);
     }
     trackFlick(dt, inp, ball, f) {
@@ -7475,7 +7520,7 @@ FC.Player = (() => {
       if (this.onSteal) this.onSteal(ball);
       if (sp < 30) {
         this.gkHold = true; this.gkHoldT = 6; this.hasBall = false; this.diveT = 0; this.cancelCharge();
-        FC.Audio.touch(); FC.UI.mini('Defesa! Clique esq. = chutão · clique dir. = reposição com a mão', 2200); if (FC.Progress && sp > 6) FC.Progress.ev('save');
+        FC.Audio.touch(); FC.UI.mini('Defesa! Clique esq. = chutão · clique dir. = reposição com a mão', 2200); if (FC.Progress && sp > 6) FC.Progress.ev('save'); if (FC.Commentary && sp > 9) FC.Commentary.say('save');
         FC.Input.rumble(0.4, 120);
       } else {
         const out = new V3().copy(f).multiplyScalar(-(2 + sp * 0.1)).add(new V3(0, 2 + sp * 0.1, 0)).addScaledVector(r, (Math.random() < 0.5 ? -1 : 1) * (3 + sp * 0.2));
@@ -7541,7 +7586,10 @@ FC.Player = (() => {
       const quality = clamp(1 - Math.max(0, d - 0.55) / 0.7, 0.45, 1) * (h > 0.5 ? 0.85 : 1);
       const p = k.power;
       let speed, el;
-      if (k.type === 'shoot') {
+      if (k.type === 'shoot' && k.chip) {
+        // cavadinha: alta e com efeito para trás, cai rápido
+        speed = (8 + p * 11) * quality; el = clamp(0.78 + this.pitch * 0.3, 0.6, 1.05);
+      } else if (k.type === 'shoot') {
         speed = (9 + p * 25) * quality;
         el = clamp(this.pitch * 0.85 + 0.13 + p * 0.1 + (h > 0.3 ? 0.08 : 0), -0.08, 0.95);
       } else {
@@ -7551,7 +7599,26 @@ FC.Player = (() => {
       // imprecisão quando a bola não está "no pé"
       const err = (1 - quality) * 0.18 + p * p * 0.025;
       const yawErr = (Math.random() - 0.5) * err, elErr = (Math.random() - 0.5) * err * 0.7;
-      const dir = f.clone().applyAxisAngle(UP, yawErr);
+      let dir = f.clone().applyAxisAngle(UP, yawErr);
+      // PASSE INTELIGENTE: rasteiro procura o companheiro mais bem posicionado na direção em que você mira
+      if (k.type === 'pass' && el < 0.1 && FC.getMates) {
+        let best = null, bs = -1;
+        for (const m of FC.getMates()) {
+          const rel = new V3(m.pos.x - this.pos.x, 0, m.pos.z - this.pos.z), d2 = rel.length();
+          if (d2 < 2.5 || d2 > 32) continue;
+          const lead = m.pos.clone().addScaledVector(m.vel || new V3(), clamp(d2 / 14, 0.2, 0.9));
+          const toL = new V3(lead.x - this.pos.x, 0, lead.z - this.pos.z).normalize(), cos = toL.dot(f);
+          if (cos < Math.cos(0.6)) continue;                // só dentro de ~34° da mira
+          const sc = cos * 2 - d2 * 0.02;
+          if (sc > bs) { bs = sc; best = { m, lead, d2 }; }
+        }
+        if (best) {
+          dir = new V3(best.lead.x - ball.pos.x, 0, best.lead.z - ball.pos.z).normalize();
+          speed = Math.max(speed, clamp(6 + best.d2 * 0.72, 8, 21)) * (0.85 + p * 0.3);
+          if (best.m.receive !== undefined) { best.m.receive = best.d2 / speed + 0.9; best.m.cd = 0; }
+          if (best.m.onPass) best.m.onPass(best.d2 / speed + 0.9);
+        }
+      }
       const e2 = el + elErr;
       const v = dir.multiplyScalar(Math.cos(e2) * speed); v.y = Math.sin(e2) * speed;
       v.x += this.vel.x * 0.25; v.z += this.vel.z * 0.25;
@@ -7562,8 +7629,9 @@ FC.Player = (() => {
       const roll = new V3().crossVectors(UP, vh);
       if (k.type === 'pass' && el < 0.1) spin.addScaledVector(roll, speed / C.BALL_R * 0.6);      // rasteiro: rolando
       else if (k.type === 'pass') spin.addScaledVector(roll, -18);                                  // lançamento: backspin
+      else if (k.chip) spin.addScaledVector(roll, -26);                                             // cavadinha: backspin forte
       else if (k.curve === 0 && p > 0.75) spin.addScaledVector(roll, 6 + Math.random() * 6);       // chute de peito de pé: leve topspin
-      this.applyHit(ball, v, spin, p, false, k.type);
+      this.applyHit(ball, v, spin, p, false, k.type, k.chip ? 'chip' : undefined);
     }
 
     applyHit(ball, v, spin, power, soft, type, tag) {
@@ -7572,6 +7640,7 @@ FC.Player = (() => {
       if (soft) FC.Audio.touch(); else FC.Audio.kick(power);
       if (!soft) FC.Input.rumble(0.25 + power * 0.6, 90 + power * 90);
       if (!soft && power > 0.55 && FC.juice) FC.juice('shot', power);
+      if (!soft && type === 'shoot' && power > 0.6 && FC.Commentary) FC.Commentary.say('shot');
       if (this.onHit) this.onHit(ball);
     }
 
@@ -7679,18 +7748,19 @@ FC.Net = (() => {
   function emit(evt, ...a) { if (handlers[evt]) handlers[evt](...a); }
   function ok() { return typeof window.Peer === 'function'; }
 
-  function host() {
+  function host(fixed) {
     return new Promise((resolve, reject) => {
       if (!ok()) return reject(new Error('PeerJS não carregou (sem internet?)'));
       let tries = 0;
       const attempt = () => {
-        const code = code5();
+        const code = fixed || code5();
         try { peer = new Peer(P + code, Object.assign({ debug: 1 }, FC.PEER_OPTS || {})); }
         catch (e) { return reject(new Error('O multiplayer não funciona aqui. Baixe o arquivo e abra no Chrome.')); }
         peer.on('open', () => { mode = 'host'; myId = 'host'; resolve(code); });
         peer.on('connection', c => setupHostConn(c));
         peer.on('error', err => {
           if (err.type === 'browser-incompatible') return reject(new Error('Este navegador/visualizador bloqueia o multiplayer (WebRTC). Abra o arquivo no Chrome.'));
+          if (err.type === 'unavailable-id' && fixed) { try { peer.destroy(); } catch (e) { } peer = null; const e2 = new Error('Sala ocupada'); e2.code = 'taken'; return reject(e2); }
           if (err.type === 'unavailable-id' && tries++ < 4) { peer.destroy(); attempt(); }
           else if (mode !== 'host') reject(new Error('Não deu para conectar ao servidor do online. ' + (window.self !== window.top ? 'Nesta página o online é bloqueado: baixe o arquivo e abra no Chrome.' : 'Confira a internet.'))); else emit('error', err);
         });
@@ -7716,26 +7786,51 @@ FC.Net = (() => {
     c.on('close', gone); c.on('error', gone);
   }
 
-  function join(code, profile) {
+  function join(code, profile, timeoutMs) {
     return new Promise((resolve, reject) => {
+      const fail = (msg, codeE) => { const e = new Error(msg); e.code = codeE; try { if (peer && mode !== 'client') { peer.destroy(); peer = null; } } catch (x) { } reject(e); };
       if (!ok()) return reject(new Error('PeerJS não carregou (sem internet?)'));
       try { peer = new Peer(Object.assign({ debug: 1 }, FC.PEER_OPTS || {})); }
       catch (e) { return reject(new Error('O multiplayer não funciona aqui. Baixe o arquivo e abra no Chrome.')); }
-      const to = setTimeout(() => reject(new Error('Sala não encontrada ou sem resposta. Confira o código.')), 12000);
+      const to = setTimeout(() => fail('Sala não encontrada ou sem resposta. Confira o código.', 'notfound'), timeoutMs || 12000);
       peer.on('open', id => {
         const c = peer.connect(P + code.toUpperCase().trim(), { reliable: true, serialization: 'json' });
         c.on('open', () => { hostConn = c; mode = 'client'; myId = id; send(c, { t: 'hello', profile }); });
         c.on('data', d => {
           if (!d || !d.t) return;
           if (d.t === 'welcome') { clearTimeout(to); resolve(d); }
+          else if (d.t === 'full') { clearTimeout(to); mode = 'solo'; try { c.close(); } catch (e) { } fail('Sala cheia', 'full'); }
           else emit(d.t, d);
         });
         c.on('close', () => emit('hostLost'));
         c.on('error', () => emit('hostLost'));
       });
-      peer.on('error', err => { clearTimeout(to); if (mode !== 'client') reject(err.type === 'peer-unavailable' ? new Error('Sala não encontrada. Confira o código.') : new Error('Não deu para conectar ao servidor do online. ' + (window.self !== window.top ? 'Nesta página o online é bloqueado: baixe o arquivo e abra no Chrome.' : 'Confira a internet.'))); else emit('hostLost'); });
+      peer.on('error', err => { clearTimeout(to); if (mode !== 'client') reject(Object.assign(err.type === 'peer-unavailable' ? new Error('Sala não encontrada. Confira o código.') : new Error('Não deu para conectar ao servidor do online. ' + (window.self !== window.top ? 'Nesta página o online é bloqueado: baixe o arquivo e abra no Chrome.' : 'Confira a internet.')), { code: err.type === 'peer-unavailable' ? 'notfound' : 'net' })); else emit('hostLost'); });
     });
   }
+
+  /* PARTIDA RÁPIDA: salas públicas com nome fixo (PUB1, PUB2...). Entra na primeira com vaga;
+     se a sala não existe ainda, você vira o dono dela. Não precisa de servidor próprio. */
+  async function quick(profile, onStatus) {
+    for (let n = 1; n <= 8; n++) {
+      const code = 'PUB' + n;
+      for (let attempt = 0; attempt < 2; attempt++) {
+        onStatus && onStatus(`Procurando partida (sala ${n})...`);
+        try { const w = await join(code, profile, 5000); return { role: 'client', code, welcome: w }; }
+        catch (e) {
+          leaveQuiet();
+          if (e.code === 'full') break;                 // próxima sala
+          if (e.code === 'notfound') {
+            try { const c = await host(code); return { role: 'host', code: c }; }
+            catch (e2) { leaveQuiet(); if (e2.code === 'taken') continue; throw e2; }  // alguém criou agora: tenta entrar de novo
+          }
+          if (e.code !== 'notfound') throw e;
+        }
+      }
+    }
+    throw new Error('Todas as salas públicas estão cheias. Tente de novo em instantes.');
+  }
+  function leaveQuiet() { try { conns.forEach(c => c.close()); if (hostConn) hostConn.close(); if (peer) peer.destroy(); } catch (e) { } conns.clear(); hostConn = null; peer = null; mode = 'solo'; myId = 'me'; }
 
   function send(c, msg) { try { if (c && c.open) c.send(msg); } catch (e) { } }
   function broadcast(msg, exceptId) { conns.forEach((c, id) => { if (id !== exceptId) send(c, msg); }); }
@@ -7746,7 +7841,7 @@ FC.Net = (() => {
   }
 
   return {
-    on, host, join, leave, broadcast, toHost,
+    on, host, join, quick, leave, broadcast, toHost, emitHostLost: () => emit('hostLost'),
     sendTo(id, msg) { send(conns.get(id), msg); },
     get mode() { return mode; }, get myId() { return myId; }, get count() { return conns.size; }
   };
@@ -7876,6 +7971,7 @@ FC.Caos = (() => {
     G.remotes.forEach((r, id) => out.push({ id, pos: r.pos, name: r.avatar.profile.name, team: r.team }));
     dummies.forEach(d => out.push({ id: d.id, pos: d.pos, name: d.name, dummy: d }));
     if (G.bot) out.push({ id: 'bot', pos: G.bot.pos, name: G.bot.name, dummy: G.bot });
+    FC.TeamAI.bots.forEach(b => { if (b.team !== 0) out.push({ id: b.id, pos: b.pos, name: b.name, dummy: b }); });
     (G.keepers || []).forEach(k => out.push({ id: k.id, pos: k.pos, name: k.name, dummy: k }));
     return out;
   }
@@ -8394,6 +8490,356 @@ FC.Bots = (() => {
 
 </script>
 <script>
+/* ---- js/teamai.js ---- */
+/* =========================================================
+   FUT CHILL — teamai.js
+   Modo TIMES: companheiros e adversários controlados pelo
+   computador (2x2, 3x3, 5x5). Cada bot tem uma posição na
+   formação, toca a bola para quem está livre (inclusive você),
+   marca, cobre, aparece para receber e chuta quando dá.
+   O time AZUL (0) ataca para a direita (+x); o LARANJA (1) para a esquerda.
+   ========================================================= */
+FC.TeamAI = (() => {
+  const V3 = THREE.Vector3, C = FC.CONST, { clamp } = FC.util;
+  const rand = (a, b) => a + Math.random() * (b - a);
+
+  // formação de cada time (sem contar o goleiro). fx: -1 = própria linha de fundo, +1 = linha de fundo rival; fz: -1..1 da largura
+  const FORM = {
+    1: [[0.05, 0]],
+    2: [[-0.42, 0], [0.12, 0.25]],
+    3: [[-0.45, 0], [-0.05, -0.32], [0.22, 0.3]],
+    4: [[-0.48, -0.28], [-0.48, 0.28], [-0.02, 0], [0.28, 0]],
+    5: [[-0.5, -0.3], [-0.5, 0.3], [-0.1, 0], [0.25, -0.32], [0.25, 0.32]]
+  };
+  const NAMES = ['Kaká', 'Biel', 'Dudu', 'Léo', 'Ruan', 'Vini', 'Tiago', 'Caio', 'Rafa', 'Juan', 'Pedrinho', 'Matheus', 'Davi', 'Enzo', 'Gui'];
+
+  class TeamBot {
+    constructor(scene, id, team, slot, nSlots, level, profile) {
+      this.scene = scene; this.id = id; this.team = team; this.slot = slot; this.nSlots = nSlots;
+      this.L = (FC.Bots.LEVELS[level] || FC.Bots.LEVELS.medio); this.level = level;
+      this.name = profile.name;
+      this.av = new FC.Avatar.Avatar(profile, { tagColor: FC.TEAMS[team].color }); scene.add(this.av.root);
+      this.pos = new V3(); this.vel = new V3(); this.yaw = 0; this.target = new V3();
+      this.hasBall = false; this.cd = 0; this.think = rand(0, 0.3); this.stun = 0; this.freeze = 0;
+      this.slideT = 0; this.slideCD = rand(1, 3); this.slideDir = new V3(); this.stealing = 0; this.contest = 0;
+      this.t = rand(0, 10); this.seed = rand(0, 10); this.receive = 0; this.decideT = 0; this.kickCount = 0;
+    }
+    get dir() { return this.team === 0 ? 1 : -1; }
+    forward() { return new V3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw)); }
+    home(map, ballX, attacking) {
+      const f = (FORM[this.nSlots] || FORM[5])[this.slot % 5], H = map.L / 2;
+      let x = f[0] * H * this.dir, z = f[1] * map.W / 2;
+      // o time inteiro anda junto com a bola (avança no ataque, recua na defesa)
+      x += (attacking ? 0.22 : -0.12) * H * this.dir;
+      x += (ballX - x) * 0.32;
+      return new V3(clamp(x, -H + 2, H - 2), 0, z);
+    }
+    spawn(map) {
+      const f = (FORM[this.nSlots] || FORM[5])[this.slot % 5], H = map.L / 2;
+      this.pos.set(clamp(f[0] * 0.8 - 0.25, -0.9, -0.12) * H * this.dir, 0, f[1] * map.W / 2);
+      this.vel.set(0, 0, 0); this.yaw = this.dir > 0 ? -Math.PI / 2 : Math.PI / 2;
+      this.hasBall = false; this.cd = 0.6; this.stun = this.freeze = 0; this.slideT = 0; this.receive = 0;
+    }
+    dispose() { this.scene.remove(this.av.root); }
+  }
+
+  /* ---------- estado do jogo de times ---------- */
+  let S = null; // { bots: [], size, level }
+  function setup(G, scene, size, level, myProfile) {
+    clear();
+    const kits = FC.CLUB_KITS.filter(k => k.id !== myProfile.club && k.id !== 'peixe2');
+    const rival = kits[Math.floor(Math.random() * kits.length)];
+    const mine = { kit: myProfile.kit, shorts: myProfile.shorts, socks: myProfile.socks || myProfile.kit, trim: myProfile.trim, pattern: myProfile.pattern, boots: myProfile.boots };
+    const names = NAMES.slice().sort(() => Math.random() - 0.5);
+    const mk = (team, i, nSlots) => {
+      const kit = team === 0 ? mine : { kit: rival.kit, shorts: rival.shorts, socks: rival.socks, trim: rival.trim, pattern: rival.pattern, boots: rival.boots };
+      const prof = Object.assign({
+        name: names.pop() || 'Bot', number: [5, 8, 7, 11, 9, 4, 10][i % 7], style: myProfile.style || 'real',
+        skin: FC.SKINS[Math.floor(Math.random() * FC.SKINS.length)], hair: ['short', 'buzz', 'mohawk', 'afro', 'long', 'bun'][Math.floor(Math.random() * 6)],
+        hairColor: ['#1a1410', '#3b2414', '#0f0f0f', '#6b4423'][Math.floor(Math.random() * 4)], face: ['clean', 'goatee', 'beard', 'clean'][Math.floor(Math.random() * 4)]
+      }, kit);
+      return new TeamBot(scene, 'b' + team + i, team, i, nSlots, level, prof);
+    };
+    const bots = [];
+    for (let i = 0; i < size - 1; i++) bots.push(mk(0, i, size - 1));   // seus companheiros (você é o "camisa 10")
+    for (let i = 0; i < size; i++) bots.push(mk(1, i, size));           // adversários
+    S = { bots, size, level, rival };
+    return S;
+  }
+  function clear() { if (S) S.bots.forEach(b => b.dispose()); S = null; }
+  function spawnAll(map) { if (S) S.bots.forEach(b => b.spawn(map)); }
+
+  /* quem está com a bola: 'me' / bot / goleiro / null */
+  function holder(G) {
+    if (G.me && G.me.hasBall) return { k: 'me', team: 0, obj: G.me };
+    for (const b of S.bots) if (b.hasBall) return { k: b.id, team: b.team, obj: b };
+    for (const k of G.keepers) if (k.hold) return { k: k.id, team: k.team, obj: k };
+    return null;
+  }
+  // tira a bola de todo mundo, menos de quem pegou
+  function takeBall(G, who) {
+    for (const b of S.bots) if (b !== who && b.hasBall) { b.hasBall = false; b.cd = 0.7; }
+    if (who !== G.me && G.me.hasBall) { G.me.hasBall = false; G.me.touchCD = 0.7; }
+    if (who !== G.me) G.ball.lastTouch = who.id;
+  }
+
+  // chute/passe do bot para um ponto
+  function kickTo(G, b, tgt, speed, lift, spinK) {
+    const ball = G.ball, d = new V3(tgt.x - ball.pos.x, 0, tgt.z - ball.pos.z), dist = d.length();
+    if (dist < 0.1) return;
+    d.normalize();
+    const v = d.clone().multiplyScalar(speed); v.y = lift;
+    const spin = new V3(0, spinK || 0, 0).addScaledVector(new V3().crossVectors(new V3(0, 1, 0), d), lift > 2 ? -12 : speed / C.BALL_R * 0.5);
+    b.hasBall = false; b.cd = 0.45; b.kickCount++;
+    ball.hit(v, spin, b.id); FC.Audio.kick(Math.min(1, speed / 25));
+    b.av.play(lift > 3 || speed > 16 ? 'shoot' : 'pass', Math.min(1, speed / 28));
+  }
+
+  // quão livre está um ponto (distância do rival mais perto)
+  function openness(G, p, team) {
+    let m = 99;
+    for (const o of S.bots) if (o.team !== team) m = Math.min(m, Math.hypot(o.pos.x - p.x, o.pos.z - p.z));
+    if (team === 1 && G.me) m = Math.min(m, Math.hypot(G.me.pos.x - p.x, G.me.pos.z - p.z));
+    return m;
+  }
+  // a linha do passe está livre? (nenhum rival perto do caminho)
+  function laneClear(G, a, b, team) {
+    const ab = new V3(b.x - a.x, 0, b.z - a.z), L2 = ab.lengthSq(); if (L2 < 0.01) return true;
+    const rivals = S.bots.filter(o => o.team !== team).map(o => o.pos);
+    if (team === 1 && G.me) rivals.push(G.me.pos);
+    for (const r of rivals) {
+      const t = clamp(((r.x - a.x) * ab.x + (r.z - a.z) * ab.z) / L2, 0, 1);
+      const px = a.x + ab.x * t, pz = a.z + ab.z * t;
+      if (Math.hypot(r.x - px, r.z - pz) < 1.1 && t > 0.08 && t < 0.95) return false;
+    }
+    return true;
+  }
+
+  /* ---------- decisão do bot com a bola ---------- */
+  function decideWithBall(G, b, map) {
+    const L = b.L, goal = new V3(b.dir * map.L / 2, 0, 0), toGoal = goal.clone().sub(b.pos), dGoal = toGoal.length();
+    const f = b.forward(), facing = toGoal.clone().normalize().dot(f);
+    const pressure = openness(G, b.pos, b.team);
+    // 1) chute
+    if (dGoal < L.range && facing > 0.5 && (pressure > 1.4 || dGoal < L.range * 0.6)) {
+      const corner = (Math.random() < 0.5 ? -1 : 1) * map.goalW * rand(0.18, 0.42);
+      const tgt = new V3(goal.x + b.dir * 0.3, 0, corner).applyAxisAngle(new V3(0, 1, 0), 0);
+      const dir = tgt.clone().sub(G.ball.pos).setY(0).normalize().applyAxisAngle(new V3(0, 1, 0), rand(-1, 1) * L.aimErr);
+      const p = L.power * rand(0.85, 1.05), sp = 13 + p * 19;
+      kickTo(G, b, G.ball.pos.clone().addScaledVector(dir, 10), sp, sp * rand(0.05, 0.12) + 1.2, rand(-1, 1) * 16 * p);
+      FC.Commentary && FC.Commentary.say('shot', b.name);
+      return true;
+    }
+    // 2) passe para quem está livre e mais perto do gol
+    const mates = S.bots.filter(o => o.team === b.team && o !== b && !o.stun).map(o => ({ o, p: o.pos, v: o.vel, me: false }));
+    if (b.team === 0 && G.me && !G.me.isKeeper) mates.push({ o: G.me, p: G.me.pos, v: G.me.vel, me: true });
+    let best = null, bestS = -99;
+    for (const m of mates) {
+      const lead = m.p.clone().addScaledVector(m.v, 0.45);
+      const gain = (lead.x - b.pos.x) * b.dir, dist = Math.hypot(lead.x - b.pos.x, lead.z - b.pos.z);
+      if (dist < 3 || dist > 26) continue;
+      const open = Math.min(openness(G, lead, b.team), 6);
+      let sc = gain * 0.35 + open * 0.8 - dist * 0.08 + (m.me ? 0.9 : 0);   // gosta de tocar para você
+      if (!laneClear(G, b.pos, lead, b.team)) sc -= 4;
+      if (sc > bestS) { bestS = sc; best = { m, lead, dist }; }
+    }
+    const wantPass = best && (bestS > 1.6 || (pressure < 1.3 && bestS > -0.5)) && Math.random() < 0.55 + L.skill * 0.4;
+    if (wantPass) {
+      const sp = clamp(6 + best.dist * 0.75, 8, 20), lob = !laneClear(G, b.pos, best.lead, b.team) && best.dist > 9;
+      kickTo(G, b, best.lead, lob ? sp * 0.75 : sp, lob ? 6.5 : 0.6);
+      if (best.m.me) { G.me.touchCD = 0; G.me.passTarget = best.dist / sp + 0.8; FC.UI.mini(`${b.name} tocou para você!`, 1100); }
+      else { best.m.o.receive = best.dist / sp + 0.9; }
+      return true;
+    }
+    return false;
+  }
+
+  /* ---------- atualização de todos os bots ---------- */
+  function update(G, dt) {
+    if (!S) return;
+    const map = G.world.map, ball = G.ball, bp = ball.pos, H = map.L / 2;
+    const hold = holder(G), possTeam = hold ? hold.team : (S.lastPoss !== undefined ? S.lastPoss : -1);
+    if (hold) S.lastPoss = hold.team;
+    const heldByKeeper = hold && hold.obj && hold.obj.hold;
+    // quem corre atrás da bola: o mais perto de cada time (você conta pelo time azul)
+    const chaser = [null, null], second = [null, null];
+    for (const team of [0, 1]) {
+      const list = S.bots.filter(b => b.team === team && !b.stun && !b.freeze).map(b => ({ b, d: Math.hypot(b.pos.x - bp.x, b.pos.z - bp.z) - (b.receive > 0 ? 3 : 0) })).sort((a, c) => a.d - c.d);
+      const meD = team === 0 && G.me ? Math.hypot(G.me.pos.x - bp.x, G.me.pos.z - bp.z) : 99;
+      if (list[0] && list[0].d < meD - 1.2) chaser[team] = list[0].b;
+      else if (team === 0 && list[0] && possTeam === 1 && list[0].d < 6) chaser[team] = list[0].b; // ajuda a marcar
+      second[team] = list.find(x => x.b !== chaser[team]) ? list.find(x => x.b !== chaser[team]).b : null;
+    }
+
+    for (const b of S.bots) {
+      const L = b.L;
+      b.stun = Math.max(0, b.stun - dt); b.freeze = Math.max(0, b.freeze - dt); b.cd = Math.max(0, b.cd - dt);
+      b.receive = Math.max(0, b.receive - dt); b.slideCD -= dt; b.t += dt;
+      const locked = b.stun > 0 || b.freeze > 0 || G.goalTimer > 0;
+      const dBall = Math.hypot(bp.x - b.pos.x, bp.z - b.pos.z);
+      const attacking = possTeam === b.team;
+
+      // ---- para onde ir ----
+      b.think -= dt;
+      if (b.think <= 0 && !locked && b.slideT <= 0) {
+        b.think = L.react * rand(0.6, 1.2);
+        if (heldByKeeper && hold.team !== b.team) b.target.copy(b.home(map, 0, false));
+        else if (b.hasBall) {
+          // conduz: rumo ao gol desviando de quem está na frente
+          const goal = new V3(b.dir * H, 0, clamp(b.pos.z * 0.5, -map.goalW, map.goalW));
+          const dir = goal.clone().sub(b.pos).setY(0).normalize(), perp = new V3(-dir.z, 0, dir.x);
+          let avoid = 0;
+          const rivals = S.bots.filter(o => o.team !== b.team).map(o => o.pos); if (b.team === 1) rivals.push(G.me.pos);
+          for (const r of rivals) { const rel = new V3(r.x - b.pos.x, 0, r.z - b.pos.z), d = rel.length(); if (d < 5 && rel.dot(dir) > 0) avoid -= Math.sign(rel.dot(perp) || 1) * (5 - d) * 0.7; }
+          b.target.copy(b.pos).addScaledVector(dir, 4).addScaledVector(perp, avoid + Math.sin(b.t * 1.4 + b.seed) * 1.2);
+        } else if (b.receive > 0) {
+          // vai até onde a bola vai chegar
+          const t = Math.min(1.2, dBall / Math.max(4, Math.hypot(ball.vel.x, ball.vel.z)));
+          b.target.set(bp.x + ball.vel.x * t, 0, bp.z + ball.vel.z * t);
+        } else if (chaser[b.team] === b) {
+          // pressiona / busca a bola (antecipando)
+          const air = bp.y > 0.5 ? Math.min(1.1, (ball.vel.y + Math.sqrt(Math.max(0, ball.vel.y * ball.vel.y + 2 * 9.81 * (bp.y - 0.2)))) / 9.81) : 0.3 * L.chase;
+          b.target.set(bp.x + ball.vel.x * air, 0, bp.z + ball.vel.z * air);
+          // carrinho em quem está com a bola
+          if (hold && hold.team !== b.team && dBall < 2.3 && dBall > 0.8 && b.slideCD <= 0 && Math.random() < L.slide * 0.8) {
+            b.slideT = 0.6; b.slideCD = rand(3, 5); b.slideWon = false; b.slideDir.set(bp.x - b.pos.x, 0, bp.z - b.pos.z).normalize();
+          }
+        } else if (!attacking && second[b.team] === b) {
+          // cobertura: entre a bola e o próprio gol
+          const own = new V3(-b.dir * H, 0, 0), back = own.clone().sub(bp).setY(0).normalize();
+          b.target.copy(bp).setY(0).addScaledVector(back, 4.5);
+        } else {
+          // posição da formação; no ataque, procura espaço vazio
+          const h = b.home(map, bp.x, attacking);
+          if (attacking) {
+            const o = openness(G, h, b.team);
+            if (o < 3) { const nearest = S.bots.filter(x => x.team !== b.team).sort((p, q) => p.pos.distanceTo(h) - q.pos.distanceTo(h))[0]; if (nearest) h.z += Math.sign(h.z - nearest.pos.z || 1) * (3 - o); }
+            h.z += Math.sin(b.t * 0.5 + b.seed) * 1.5;
+          }
+          h.z = clamp(h.z, -map.W / 2 + 1, map.W / 2 - 1);
+          b.target.copy(h);
+        }
+      }
+
+      // ---- movimento ----
+      if (b.freeze > 0) { b.vel.x = b.vel.z = 0; }
+      else if (b.slideT > 0) {
+        b.slideT -= dt; const k = Math.max(0, b.slideT / 0.6);
+        b.vel.x = b.slideDir.x * (2 + 8 * k); b.vel.z = b.slideDir.z * (2 + 8 * k);
+        if (!b.slideWon && dBall < 1.3 && bp.y < 0.8) {
+          b.slideWon = true;
+          const h2 = holder(G);
+          if (h2 && h2.team !== b.team) {
+            if (h2.obj === G.me) { G.me.hasBall = false; G.me.touchCD = 1; G.me.stunT = Math.max(G.me.stunT || 0, 0.6); G.me.cancelCharge(); FC.UI.mini(`${b.name} te deu um carrinho`, 1300); FC.Input.rumble(0.6, 200); FC.juice && FC.juice('hit'); }
+            else if (h2.obj.hasBall !== undefined && !h2.obj.hold) { h2.obj.hasBall = false; h2.obj.cd = 1; h2.obj.stun = Math.max(h2.obj.stun || 0, 0.6); }
+          }
+          ball.hit(b.slideDir.clone().multiplyScalar(3).setY(0.3), new V3(), b.id); FC.Audio.touch();
+        }
+      } else if (b.stun > 0) { b.vel.x *= Math.exp(-4 * dt); b.vel.z *= Math.exp(-4 * dt); }
+      else if (G.goalTimer > 0) { b.vel.x *= Math.exp(-3 * dt); b.vel.z *= Math.exp(-3 * dt); }
+      else {
+        const to = b.target.clone().sub(b.pos); to.y = 0; const d = to.length();
+        const urgent = b.hasBall || chaser[b.team] === b || b.receive > 0 || d > 6;
+        const sp = (urgent ? L.speed : L.speed * 0.62) * G.world.surface.grip * (d < 0.5 ? d * 2 : 1) * (b.hasBall ? 0.9 : 1);
+        const want = d > 0.01 ? to.normalize().multiplyScalar(sp) : new V3();
+        const acc = 20 * dt, dv = want.sub(new V3(b.vel.x, 0, b.vel.z)), dl = dv.length();
+        if (dl > 0) { const m = Math.min(dl, acc); b.vel.x += dv.x / dl * m; b.vel.z += dv.z / dl * m; }
+      }
+      // olha para onde vai (ou para a bola)
+      const toBall = new V3(bp.x - b.pos.x, 0, bp.z - b.pos.z);
+      const look = Math.hypot(b.vel.x, b.vel.z) > 0.8 ? new V3(b.vel.x, 0, b.vel.z) : toBall;
+      if (look.lengthSq() > 1e-4 && b.slideT <= 0) { const dy = FC.util.angDiff(b.yaw, Math.atan2(-look.x, -look.z)) * Math.min(1, dt * 9); b.yaw += dy; b.turnRate = dt > 0 ? dy / dt : 0; }
+      b.vel.y -= C.GRAVITY * dt; b.pos.addScaledVector(b.vel, dt);
+      if (b.pos.y <= 0) { b.pos.y = 0; b.vel.y = 0; }
+      const lx = H + map.boardMargin - C.PLAYER_R, lz = map.W / 2 + map.boardMargin - C.PLAYER_R;
+      b.pos.x = clamp(b.pos.x, -lx, lx); b.pos.z = clamp(b.pos.z, -lz, lz);
+      if (Math.abs(b.pos.x) > H - 0.2 && Math.abs(b.pos.z) < map.goalW / 2 + 0.4) b.pos.x = Math.sign(b.pos.x) * (H - 0.2);
+
+      // ---- bola ----
+      const R = C.BALL_R, f = b.forward();
+      if (locked || b.slideT > 0) { if (b.hasBall && locked) b.hasBall = false; }
+      else if (b.hasBall) {
+        // rival colado na bola por um tempo: perde
+        let rivalD = 99, rivalObj = null;
+        for (const o of S.bots) if (o.team !== b.team && !o.stun) { const d = Math.hypot(o.pos.x - bp.x, o.pos.z - bp.z); if (d < rivalD) { rivalD = d; rivalObj = o; } }
+        if (b.team === 1 && G.me) { const d = Math.hypot(G.me.pos.x - bp.x, G.me.pos.z - bp.z); if (d < rivalD) { rivalD = d; rivalObj = G.me; } }
+        b.contest = rivalD < 0.8 && rivalD < dBall + 0.2 ? b.contest + dt : 0;
+        if (b.contest > b.L.keepT + 0.15 || dBall > 1.6 || bp.y > 1) {
+          b.hasBall = false; b.cd = 0.8; b.contest = 0;
+          if (rivalObj && rivalObj !== G.me && rivalD < 0.9) { rivalObj.hasBall = true; rivalObj.cd = 0; ball.lastTouch = rivalObj.id; FC.UI.mini(`${rivalObj.name} roubou de ${b.name}`, 900); }
+          else if (rivalObj === G.me) G.me.touchCD = 0;
+        }
+      } else if (!G.ballHeldBy && b.cd <= 0 && dBall < C.PLAYER_R + R + (b.receive > 0 ? 0.7 : 0.45) && bp.y < (b.receive > 0 ? 1.0 : 0.7)) {
+        const h2 = holder(G);
+        if (!h2) {
+          const rv = Math.hypot(ball.vel.x - b.vel.x, ball.vel.z - b.vel.z);
+          if (rv < (b.receive > 0 ? 22 : 13)) { b.hasBall = true; b.receive = 0; takeBall(G, b); b.decideT = rand(0.25, 0.6); }
+        } else if (h2.team !== b.team && h2.obj === G.me) {
+          // rouba de você ficando colado
+          b.stealing += dt;
+          const meD = Math.hypot(G.me.pos.x - bp.x, G.me.pos.z - bp.z);
+          if (b.stealing > L.stealT + 0.15 && dBall < meD + 0.25) { b.hasBall = true; takeBall(G, b); G.me.touchCD = 0.7; FC.UI.mini(`${b.name} roubou a bola`, 1100); b.stealing = 0; }
+        }
+      } else b.stealing = 0;
+
+      if (b.hasBall) {
+        const reach = C.PLAYER_R + R + 0.15, t = b.pos.clone().addScaledVector(f, reach), k = 1 - Math.exp(-dt * 28);
+        bp.x += (t.x - bp.x) * k; bp.z += (t.z - bp.z) * k; bp.y = Math.max(R, bp.y + (R - bp.y) * k);
+        ball.vel.set(b.vel.x, 0, b.vel.z); bp.x -= b.vel.x * dt; bp.z -= b.vel.z * dt;
+        ball.spin.crossVectors(new V3(0, 1, 0), ball.vel).divideScalar(R);
+        ball.lastTouch = b.id;
+        b.decideT -= dt;
+        if (b.decideT <= 0) { b.decideT = rand(0.25, 0.55); decideWithBall(G, b, map); }
+      } else if (!locked && b.slideT <= 0 && !G.ballHeldBy) {
+        ball.collidePlayer(b.pos.x, b.pos.z, b.pos.y, b.vel.x, b.vel.z);
+      }
+
+      // ---- visual ----
+      b.av.root.position.copy(b.pos); b.av.root.rotation.y = b.yaw;
+      b.av.animate(dt, { speed: Math.hypot(b.vel.x, b.vel.z), slide: b.slideT > 0, air: b.pos.y > 0.05, charge: 0, turn: b.turnRate || 0, ball: b.hasBall });
+      b.av.setFx((b.freeze > 0 ? 1 : 0) | (b.stun > 0 ? 2 : 0), dt);
+    }
+  }
+
+  // você tentou roubar (carrinho / chute): tira de quem estiver com a bola perto
+  function onTackle(G, ball, soft) {
+    if (!S) return false;
+    const bp = ball.pos; let stole = false;
+    for (const b of S.bots) {
+      if (b.team === 0) continue;
+      if (Math.hypot(b.pos.x - bp.x, b.pos.z - bp.z) < 1.8 && (!soft || b.hasBall)) {
+        if (b.hasBall) stole = true;
+        b.hasBall = false; b.cd = soft ? 0.9 : 1.3; if (!soft) b.stun = Math.max(b.stun, 0.7);
+      }
+    }
+    return stole;
+  }
+  // distância do rival com a bola (para a disputa da posse no seu pé)
+  function rivalDist(G) {
+    if (!S) return 99; const bp = G.ball.pos; let rd = 99;
+    for (const b of S.bots) if (b.team !== 0 && b.hasBall) rd = Math.min(rd, Math.hypot(b.pos.x - bp.x, b.pos.z - bp.z) - 0.25);
+    return rd;
+  }
+  // goleiro repõe para alguém do time
+  function bestMate(G, team, from) {
+    if (!S) return null;
+    const list = S.bots.filter(b => b.team === team && !b.stun);
+    if (team === 0 && G.me) list.push(G.me);
+    let best = null, bs = -99;
+    for (const m of list) { const o = openness(G, m.pos, team), d = Math.hypot(m.pos.x - from.x, m.pos.z - from.z); const s = Math.min(o, 6) - Math.abs(d - 14) * 0.15; if (s > bs) { bs = s; best = m; } }
+    return best;
+  }
+
+  return {
+    setup, clear, spawnAll, update, onTackle, rivalDist, bestMate, holder: G => (S ? holder(G) : null),
+    get bots() { return S ? S.bots : []; }, get active() { return !!S; }, get size() { return S ? S.size : 0; },
+    byId: id => S ? S.bots.find(b => b.id === id) : null,
+    teamOfId: id => { const b = S && S.bots.find(x => x.id === id); return b ? b.team : undefined; }
+  };
+})();
+
+</script>
+<script>
 /* ---- js/keepers.js ---- */
 /* =========================================================
    FUT CHILL — keepers.js
@@ -8548,14 +8994,15 @@ FC.Keepers = (() => {
       if (low && sp > 18 && Math.random() > this.L.save) { this.cd = 0.45; return; }
       if (sp < this.L.catchV * (this.diveT > 0 ? 0.85 : 1)) {
         this.hold = true; this.holdT = rand(1.0, 1.8); this.diveT = 0; this.vel.set(0, 0, 0);
-        FC.Audio.touch(); FC.UI.mini(`Defesa de ${this.name}!`, 1200); if (sp > 14) FC.Audio.uh(G.world.map.id);
+        FC.Audio.touch(); FC.UI.mini(`Defesa de ${this.name}!`, 1200); if (sp > 9) FC.Commentary.say('save'); if (sp > 14) FC.Audio.uh(G.world.map.id);
         if (G.me && G.me.hasBall) { G.me.hasBall = false; G.me.touchCD = 1; }
         if (G.bot && G.bot.hasBall) { G.bot.hasBall = false; G.bot.cd = 1; }
+        FC.TeamAI.bots.forEach(b => { if (b.hasBall) { b.hasBall = false; b.cd = 1; } });
       } else {
         // espalma para fora (para o lado e para longe do gol)
         const out = new V3(-this.side * (3 + sp * 0.15), 2 + sp * 0.12, Math.sign(bp.z - this.pos.z || 1) * (3 + sp * 0.25));
         ball.hit(out, new V3(), this.id); this.cd = 0.6;
-        FC.Audio.kick(0.6); FC.UI.mini(`${this.name} espalmou!`, 1200); FC.Audio.uh(G.world.map.id);
+        FC.Audio.kick(0.6); FC.UI.mini(`${this.name} espalmou!`, 1200); FC.Commentary.say('save'); FC.Audio.uh(G.world.map.id);
       }
     }
 
@@ -8563,7 +9010,7 @@ FC.Keepers = (() => {
 
     distribute(G) {
       // passa para o companheiro de time (no 1v1: o jogador ou o bot); se ninguém, chutão
-      const mateObj = this.team === 0 ? (G.me && G.team === 0 ? G.me : null) : (G.bot || null);
+      const mateObj = FC.TeamAI.active ? FC.TeamAI.bestMate(G, this.team, G.ball.pos) : this.team === 0 ? (G.me && G.team === 0 ? G.me : null) : (G.bot || null);
       const from = G.ball.pos.clone();
       let v;
       if (mateObj) {
@@ -8582,9 +9029,13 @@ FC.Keepers = (() => {
         v = new V3(vx, vy, vz);
         // o adversário não pode "roubar" a reposição no ar
         if (this.team === 0 && G.bot) G.bot.cd = Math.max(G.bot.cd, T + 0.5);
+        if (FC.TeamAI.active) {
+          if (mateObj === G.me) { G.me.touchCD = 0; G.me.passTarget = T + 0.6; } else { mateObj.receive = T + 0.8; mateObj.cd = 0; }
+          FC.TeamAI.bots.forEach(b => { if (b.team !== this.team) b.cd = Math.max(b.cd, T * 0.6); });
+        } else
         if (this.team === 0 && G.me) { G.me.touchCD = 0; G.me.passTarget = T + 0.6; }
         if (this.team === 1) { G.passToBot = T + 0.6; if (G.me) G.me.touchCD = Math.max(G.me.touchCD || 0, T + 0.3); if (G.bot) G.bot.cd = 0; }
-        FC.UI.mini(this.team === G.team ? `${this.name} lançou para você` : `${this.name} repôs para o adversário`, 1300);
+        FC.UI.mini(FC.TeamAI.active ? (mateObj === G.me ? `${this.name} lançou para você` : `${this.name} repôs para ${mateObj.name}`) : this.team === G.team ? `${this.name} lançou para você` : `${this.name} repôs para o adversário`, 1300);
       }
       if (!v) { v = new V3(-this.side * 20, 11, rand(-4, 4)); }
       this.av.play(mateObj ? 'throw' : 'shoot', 0.7); FC.Audio.kick(0.5);
@@ -8616,6 +9067,7 @@ FC.Replay = (() => {
     const out = [];
     if (g.me) out.push(['me', g.me.avatar, g.me]);
     if (g.bot) out.push(['bot', g.bot.av, g.bot]);
+    FC.TeamAI.bots.forEach(b => out.push([b.id, b.av, b]));
     (g.keepers || []).forEach(k => out.push([k.id, k.av, k]));
     g.remotes.forEach((r, id) => out.push([id, r.avatar, r]));
     return out;
@@ -9052,6 +9504,7 @@ FC.ShotFx = (() => {
   function goalLabel(ball) {
     const sp = ball.shotSpeed || 0, cv = ball.shotCurve || 0, kmh = Math.round(sp * 3.6);
     if (ball.shotTag === 'volley') return { title: 'GOLAÇO DE VOLEIO!', sub: kmh + ' km/h' };
+    if (ball.shotTag === 'chip') return { title: 'CAVADINHA!', sub: 'por cima do goleiro' };
     if (cv > 18 && sp > 14) return { title: 'GOL DE CURVA!', sub: kmh + ' km/h' };
     if (sp > 29) return { title: 'BOMBA!', sub: kmh + ' km/h' };
     return null;
@@ -9189,6 +9642,97 @@ FC.Tutorial = (() => {
   }
 
   return { intro, start, stop, update, firstTime, get active() { return active; } };
+})();
+
+</script>
+<script>
+/* ---- js/commentary.js ---- */
+/* =========================================================
+   FUT CHILL — commentary.js
+   Narrador (voz do próprio navegador, em português) e a torcida
+   reagindo ao lance: sobe quando a bola chega perto do gol,
+   explode no gol, "uuuh" na trave, vaia no erro.
+   ========================================================= */
+FC.Commentary = (() => {
+  const store = FC.util.store;
+  let on = store.get('fc_narr', true) !== false;
+  let voice = null, busyUntil = 0, lastSay = {};
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+
+  function findVoice() {
+    try {
+      const vs = speechSynthesis.getVoices();
+      voice = vs.find(v => /pt-BR/i.test(v.lang) && /Google|Microsoft|Luciana|Francisca|Daniel|Felipe/i.test(v.name)) || vs.find(v => /pt-BR/i.test(v.lang)) || vs.find(v => /^pt/i.test(v.lang)) || null;
+    } catch (e) { voice = null; }
+  }
+  if (typeof speechSynthesis !== 'undefined') { findVoice(); try { speechSynthesis.onvoiceschanged = findVoice; } catch (e) { } }
+
+  // frases (curtas, para não atrasar o lance)
+  const LINES = {
+    goal: ['GOOOOOL!', 'É GOOOL!', 'GOL! Que golaço!', 'Tá lá dentro! GOOOL!', 'Balançou a rede! GOOOL!'],
+    goalName: n => [`GOOOL! ${n}!`, `É dele! GOOOL de ${n}!`, `${n} não perdoa! GOOOL!`],
+    golaco: ['Que pintura! GOLAÇO!', 'Isso é golaço! Que beleza!', 'Inacreditável! GOLAÇO!'],
+    own: ['Gol contra! Que azar!', 'Ih, gol contra!'],
+    post: ['Na trave!', 'Tirou tinta da trave!', 'Uuuh! Na trave!'],
+    save: ['Que defesa!', 'Defendeu o goleiro!', 'Espetacular! Que defesa!', 'Pegou! Grande defesa!'],
+    shot: ['Bateu!', 'Chutou!', 'Arriscou de longe!', 'Lá vai a bomba!'],
+    miss: ['Pra fora!', 'Passou perto!', 'Isolou!'],
+    tackle: ['Que carrinho!', 'Desarme perfeito!', 'Tomou a bola!'],
+    flick: ['Que chapéu!', 'Olha o chapéu!'],
+    kickoff: ['Rola a bola!', 'Bola rolando!', 'Começa o jogo!'],
+    end: ['Fim de jogo!', 'Apita o árbitro, fim de jogo!'],
+    win: ['Vitória! Que partida!'], comeback: ['Que virada! Inacreditável!'],
+    lastmin: ['Último minuto!', 'Tá acabando!']
+  };
+  const PRIO = { goal: 3, golaco: 3, own: 3, end: 3, save: 2, post: 2, tackle: 1, flick: 1, shot: 0, miss: 1, kickoff: 1, lastmin: 2, comeback: 3, win: 2 };
+
+  function speak(text, prio) {
+    if (!on || typeof speechSynthesis === 'undefined') return;
+    const now = performance.now();
+    if (now < busyUntil && prio < 3) return;            // não atropela (gol sempre fala)
+    try {
+      if (prio >= 3) speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = 'pt-BR'; if (voice) u.voice = voice;
+      u.rate = prio >= 3 ? 1.12 : 1.18; u.pitch = prio >= 3 ? 1.15 : 1.0;
+      u.volume = Math.min(1, (FC.Audio.vol ? (FC.Audio.vol.master ?? 1) : 1) * 0.95);
+      speechSynthesis.speak(u);
+      busyUntil = now + 600 + text.length * 70;
+    } catch (e) { }
+  }
+
+  // evento do jogo -> narração + torcida
+  function say(ev, name, extra) {
+    const now = performance.now();
+    if (lastSay[ev] && now - lastSay[ev] < (ev === 'shot' ? 2500 : 1200)) return;
+    lastSay[ev] = now;
+    const map = FC.game && FC.game.world ? FC.game.world.map.id : 'arena';
+    let text = null;
+    switch (ev) {
+      case 'goal': text = extra && extra.golaco ? pick(LINES.golaco) : name ? pick(LINES.goalName(name)) : pick(LINES.goal); break;
+      case 'save': text = pick(LINES.save); FC.Audio.applause && FC.Audio.applause(map); break;
+      case 'post': text = pick(LINES.post); break;
+      case 'miss': text = pick(LINES.miss); FC.Audio.boo && Math.random() < 0.5 && FC.Audio.boo(map); break;
+      case 'shot': if (Math.random() < 0.45) text = pick(LINES.shot); break;
+      default: text = LINES[ev] ? pick(LINES[ev]) : null;
+    }
+    if (text) speak(text, PRIO[ev] || 0);
+  }
+
+  // torcida: tensão conforme a bola se aproxima de um gol
+  let lastX = 0;
+  function update(G, dt) {
+    if (!G.world || !FC.Audio.tension) return;
+    const m = G.world.map, b = G.ball.pos, H = m.L / 2;
+    const near = Math.max(0, 1 - (H - Math.abs(b.x)) / 12);            // 0 no meio, 1 na área
+    const toward = Math.sign(G.ball.vel.x) === Math.sign(b.x) ? 1 : 0.4;
+    const central = Math.abs(b.z) < m.goalW * 1.6 ? 1 : 0.6;
+    FC.Audio.tension(G.goalTimer > 0 ? 0 : near * toward * central, m.id);
+    lastX = b.x;
+  }
+
+  function setOn(v) { on = !!v; store.set('fc_narr', on); if (!on) try { speechSynthesis.cancel(); } catch (e) { } }
+  return { say, update, setOn, get on() { return on; } };
 })();
 
 </script>
@@ -9466,7 +10010,36 @@ FC.Progress = (() => {
       <div class="sumTip">${tip}</div>`;
   }
 
+  /* ---------- levar o progresso para outro aparelho (código) ---------- */
+  const SAVE_KEYS = ['fc_prog', 'fc_econ', 'fc_profile', 'fc_tut_done', 'fc_rule', 'fc_level', 'fc_tsize'];
+  function exportCode() {
+    const o = {}; SAVE_KEYS.forEach(k => { const v = localStorage.getItem(k); if (v !== null) o[k] = v; });
+    const json = JSON.stringify(o); return 'FC1-' + btoa(unescape(encodeURIComponent(json)));
+  }
+  function importCode(code) {
+    code = String(code || '').trim();
+    if (!code.startsWith('FC1-')) throw new Error('Código inválido');
+    const o = JSON.parse(decodeURIComponent(escape(atob(code.slice(4)))));
+    let n = 0; for (const k of SAVE_KEYS) if (typeof o[k] === 'string') { localStorage.setItem(k, o[k]); n++; }
+    if (!n) throw new Error('Código vazio');
+  }
+  function openSave(mode) {
+    const m = $('saveModal'), tx = $('saveTx'), go = $('bSaveGo');
+    m.classList.remove('hidden');
+    if (mode === 'out') {
+      $('saveT').textContent = 'Seu código de progresso';
+      $('saveP').textContent = 'Copie e cole no outro aparelho (Configurações → Colar código). Leva nível, moedas, itens da loja e o seu jogador.';
+      tx.value = exportCode(); tx.readOnly = true; go.textContent = 'Copiar';
+      go.onclick = () => { tx.select(); try { navigator.clipboard.writeText(tx.value).then(() => go.textContent = 'Copiado!', () => document.execCommand('copy')); } catch (e) { document.execCommand('copy'); go.textContent = 'Copiado!'; } };
+    } else {
+      $('saveT').textContent = 'Colar código de progresso';
+      $('saveP').textContent = 'Cole aqui o código que você copiou no outro aparelho. O progresso deste aparelho será trocado por ele.';
+      tx.value = ''; tx.readOnly = false; go.textContent = 'Usar este código';
+      go.onclick = () => { try { importCode(tx.value); go.textContent = 'Pronto! Recarregando...'; setTimeout(() => location.reload(), 700); } catch (e) { $('saveP').textContent = 'Esse código não funcionou. Confira se copiou ele inteiro.'; } };
+    }
+  }
   function init() {
+    if ($('bSaveOut')) { $('bSaveOut').onclick = () => openSave('out'); $('bSaveIn').onclick = () => openSave('in'); $('bSaveX').onclick = () => $('saveModal').classList.add('hidden'); }
     rollDaily(); renderCard();
     if ($('bAch')) $('bAch').onclick = openAch;
     if ($('bAchClose')) $('bAchClose').onclick = () => $('achModal').classList.add('hidden');
@@ -9637,6 +10210,7 @@ FC.UI = (() => {
   // versão nova: o boneco realista virou o padrão
   if (!FC.util.store.get('fc_v3', false)) { profile.style = 'real'; FC.util.store.set('fc_profile', profile); FC.util.store.set('fc_v3', true); }
   let mapId = FC.util.store.get('fc_map', 'arena');
+  let teamSize = +FC.util.store.get('fc_tsize', 3) || 3;
   if (!FC.MAPS[mapId]) mapId = 'arena';
   let prev = null, handlers = {};
   let gameMode = FC.util.store.get('fc_mode', 'caos');
@@ -9730,6 +10304,13 @@ FC.UI = (() => {
     $('chLevel').onclick = e => { const b = e.target.closest('button'); if (!b) return; botLevel = b.dataset.v; FC.util.store.set('fc_level', botLevel); markLv(); };
     markLv();
     $('bBot').onclick = () => handlers.onStart('bot');
+    // modo times: 2x2, 3x3 ou 5x5 (o nível dos bots é o mesmo do 1v1)
+    $('chSize').innerHTML = [2, 3, 5].map(n => `<button class="chip" data-v="${n}">${n}x${n}</button>`).join('');
+    const markSz = () => $('chSize').querySelectorAll('button').forEach(b => b.classList.toggle('on', +b.dataset.v === teamSize));
+    $('chSize').onclick = e => { const b = e.target.closest('button'); if (!b) return; teamSize = +b.dataset.v; FC.util.store.set('fc_tsize', teamSize); markSz(); };
+    markSz();
+    $('bTeam').onclick = () => handlers.onStart('team');
+    $('bQuick').onclick = () => handlers.onStart('quick');
     $('bTut').onclick = () => handlers.onStart('tutorial');
     $('chRule').innerHTML = RULES.map(([id, l]) => `<button class="chip" data-v="${id}">${esc(l)}</button>`).join('');
     const markRule = () => $('chRule').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === rule));
@@ -9771,6 +10352,9 @@ FC.UI = (() => {
     const Q = [['baixa', 'Baixa'], ['media', 'Média'], ['alta', 'Alta']];
     $('chQuality').innerHTML = Q.map(([id, l]) => `<button class="chip" data-v="${id}">${l}</button>`).join('');
     const markQ = () => $('chQuality').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === FC.settings.quality));
+    $('chNarr').innerHTML = '<button class="chip" data-v="1">Ligado</button><button class="chip" data-v="0">Desligado</button>';
+    const markN = () => $('chNarr').querySelectorAll('button').forEach(b => b.classList.toggle('on', (b.dataset.v === '1') === FC.Commentary.on));
+    $('chNarr').onclick = e => { const b = e.target.closest('button'); if (!b) return; FC.Commentary.setOn(b.dataset.v === '1'); markN(); }; markN();
     $('chQuality').onclick = e => { const b = e.target.closest('button'); if (!b) return; FC.settings.quality = b.dataset.v; FC.settings.qualityManual = true; FC.saveSettings(); markQ(); handlers.onQuality && handlers.onQuality(); };
     markQ();
     const V = FC.Audio.vol;
@@ -9833,7 +10417,7 @@ FC.UI = (() => {
     if (FC.Touch && FC.Touch.active && !pad) { $('hint').innerHTML = '<b>Celular:</b> dedo na esquerda anda · arraste na direita para olhar · segure CHUTE e solte · empurre o analógico até o fim para correr'; return; }
     $('hint').innerHTML = pad
       ? '<b>Controle:</b> D-pad equipa item, RT usa · RT chute · LT passe · LB chapa · RB trivela · X drible · B carrinho · A pulo · Y câmera · Start pausa'
-      : '<b>1 / 2</b> equipa item, clique usa · <b>Mouse:</b> esq. chute · dir. passe (segure) · <b>Q</b> chapéu/chapa · <b>E</b> trivela · <b>F</b> drible · <b>C</b> carrinho · <b>V</b> câmera · <b>R</b> buscar bola · <b>←→</b> girar · <b>Esc</b> pausa';
+      : '<b>1 / 2</b> equipa item, clique usa · <b>Mouse:</b> esq. chute · dir. passe (segure) · <b>Q</b> chapéu/chapa · <b>E</b> trivela · <b>F</b> drible (segurando o chute: cavadinha) · <b>C</b> carrinho · <b>V</b> câmera · <b>R</b> buscar bola · <b>←→</b> girar · <b>Esc</b> pausa';
   }
   function padIndicator(on, name) { $('pad').classList.toggle('hidden', !on); if (on) $('pad').textContent = 'Controle conectado'; hint(on); }
   function board(show, rows) {
@@ -9893,7 +10477,7 @@ FC.UI = (() => {
 
   return {
     initMenu, renderPreview, slots, frost, keeper, clock, final, celebBar,
-    refreshPreview() { if (prev) prev.av.build(FC.Shop.profile(profile)); }, get rule() { return rule; }, get gameMode() { return gameMode; }, get botLevel() { return botLevel; }, status, toast, mini, setScore, setRoom, power, hint, padIndicator, board, showMenu, showPause, markMap,
+    refreshPreview() { if (prev) prev.av.build(FC.Shop.profile(profile)); }, get rule() { return rule; }, get gameMode() { return gameMode; }, get botLevel() { return botLevel; }, get teamSize() { return teamSize; }, status, toast, mini, setScore, setRoom, power, hint, padIndicator, board, showMenu, showPause, markMap,
     get profile() { return profile; }, get mapId() { return mapId; }, set mapId(v) { mapId = v; markMap(); }
   };
 })();
@@ -10000,20 +10584,29 @@ FC.UI = (() => {
     const profile = FC.Shop.profile(FC.UI.profile);
     G.tutorial = mode === 'tutorial'; if (G.tutorial) mode = 'solo';
     G.vsBot = mode === 'bot'; if (G.vsBot) mode = 'solo';
+    G.teamMode = mode === 'team' ? (FC.UI.teamSize || 3) : 0; if (G.teamMode) mode = 'solo';
+    // partida rápida online: acha uma sala pública ou cria uma
+    let pre = null;
+    if (mode === 'quick') {
+      try { pre = await FC.Net.quick(profile, t => FC.UI.status(t)); }
+      catch (err) { FC.UI.status(err.message || 'Não deu para achar partida.'); FC.Net.leave(); return; }
+      mode = pre.role; code = pre.code;
+    }
     if (G.bot) { G.bot.dispose(); G.bot = null; }
+    FC.TeamAI.clear();
     clearKeepers();
     G.mode = mode; G.score = [0, 0]; G.goalTimer = 0; clearRemotes();
     FC.UI.setScore(G.score);
     try {
       if (mode === 'host') {
         FC.UI.status('Criando sala...');
-        G.code = await FC.Net.host();
+        G.code = pre ? pre.code : await FC.Net.host();
         G.team = 0; G.profiles = { host: { profile, team: 0 } };
         G.caos = FC.UI.gameMode === 'caos'; FC.Caos.setEnabled(G.caos);
         loadMap(FC.UI.mapId);
       } else if (mode === 'client') {
         FC.UI.status('Conectando na sala ' + code + '...');
-        const w = await FC.Net.join(code, profile);
+        const w = pre ? pre.welcome : await FC.Net.join(code, profile);
         G.code = code.toUpperCase(); G.team = w.team; G.score = w.score; FC.UI.setScore(G.score);
         G.caos = !!w.caos; FC.Caos.setEnabled(G.caos);
         G.welcomeRule = w.rule; G.welcomeClock = w.clock;
@@ -10025,6 +10618,13 @@ FC.UI = (() => {
         G.caos = FC.UI.gameMode === 'caos' && !G.tutorial; FC.Caos.setEnabled(G.caos);
         loadMap(G.tutorial ? 'arena' : FC.UI.mapId);
         if (G.tutorial) { /* campo livre, sem goleiros */ }
+        else if (G.teamMode) {
+          // modo TIMES: você + companheiros bots contra um time de bots, com goleiros dos dois lados
+          const lv = FC.UI.botLevel;
+          FC.TeamAI.setup(G, scene, G.teamMode, lv, FC.Shop.profile(profile));
+          FC.TeamAI.spawnAll(G.world.map);
+          addKeeper(-1, lv); addKeeper(1, lv);
+        }
         else if (G.vsBot) {
           const lv = FC.UI.botLevel, opts = FC.CLUB_KITS.filter(k => k.id !== profile.club && k.id !== 'peixe2');
           const k = opts[Math.floor(Math.random() * opts.length)];
@@ -10052,6 +10652,7 @@ FC.UI = (() => {
     FC.Audio.setAmbient(G.world.map.id); FC.Audio.whistle();
     if (G.caos) FC.UI.mini('MODO CAOS: pegue as caixas ? e use os itens com 1 e 2', 4000);
     if (G.tutorial) { FC.UI.toast('Como jogar', 'Siga as instruções na tela', 2200); FC.Tutorial.start(G, () => quit()); } else
+    if (G.teamMode) FC.UI.toast(`${G.teamMode} x ${G.teamMode}`, 'Seu time é o AZUL e ataca para a direita. Toque para os companheiros!', 3200); else
     if (G.vsBot) FC.UI.toast('Você x ' + G.bot.name, 'Você ataca para a direita (gol do time LARANJA)', 3000); else
     FC.UI.toast(G.world.map.title, mode === 'host' ? 'Passe o código da sala para os amigos: ' + G.code : mode === 'client' ? 'Você está no time ' + FC.TEAMS[G.team].name : 'Treino livre · aperte R para buscar a bola');
     resume();
@@ -10061,15 +10662,15 @@ FC.UI = (() => {
     FC.Tutorial.stop(); G.tutorial = false;
     G.state = 'menu'; if (FC.Replay.playing) FC.Replay.stop(); FC.Replay.clear(); G.goalTimer = 0;
     FC.Net.leave(); clearRemotes(); FC.Caos.setEnabled(false); G.caos = false;
-    if (G.bot) { G.bot.dispose(); G.bot = null; } G.vsBot = false; clearKeepers();
+    if (G.bot) { G.bot.dispose(); G.bot = null; } G.vsBot = false; clearKeepers(); FC.TeamAI.clear(); G.teamMode = 0;
     if (G.me) { G.me.clearFx(); G.me.avatar.setFx(0, 0); }
     G.state = 'menu'; G.code = null; G.paused = false;
     FC.UI.showPause(false); FC.UI.showMenu(true); FC.UI.setRoom(null); FC.UI.final(false); FC.UI.clock(null); G.matchOver = false;
-    FC.Input.setEnabled(false); FC.Input.unlock(); FC.Touch.show(false);
+    FC.Input.setEnabled(false); FC.Input.unlock(); FC.Touch.show(false); FC.Audio.tension && G.world && FC.Audio.tension(0, G.world.map.id);
     if (G.me) G.me.avatar.root.visible = false;
     G.ball.reset(); G.ball.mesh.visible = true;
   }
-  function pause() { if (G.state !== 'play' || G.matchOver) return; G.paused = true; FC.Input.setEnabled(false); FC.Touch.show(false); FC.UI.showPause(true, G.mode !== 'client');
+  function pause() { if (G.state !== 'play' || G.matchOver) return; G.paused = true; FC.Input.setEnabled(false); FC.Touch.show(false); FC.Audio.tension && FC.Audio.tension(0, G.world.map.id); FC.UI.showPause(true, G.mode !== 'client');
     document.getElementById('pauseNote').textContent = G.mode === 'solo' ? 'Jogo pausado: o tempo, a bola e o bot ficam parados.' : 'No online a partida continua para os outros enquanto você está aqui.'; }
   function resume() { G.paused = false; FC.UI.showPause(false); FC.Input.setEnabled(true); FC.Touch.show(true); if (!FC.Input.hasPad() && !FC.Touch.active) FC.Input.lock(); }
   // janela perdeu o foco (alt+tab): pausa contra o bot / treino e silencia
@@ -10090,6 +10691,7 @@ FC.UI = (() => {
     FC.UI.mapId = id; FC.util.store.set('fc_map', id);
     loadMap(id); G.me.spawn(G.team, G.world.map); G.score = [0, 0]; FC.UI.setScore(G.score);
     if (G.bot) G.bot.spawn(G.world.map);
+    FC.TeamAI.spawnAll(G.world.map);
     G.keepers.forEach(k => k.spawn(G.world.map));
     if (G.rule) setupRule(G.rule.id);
     if (G.mode === 'host') FC.Net.broadcast({ t: 'map', map: id });
@@ -10102,6 +10704,7 @@ FC.UI = (() => {
     if (k === 'host' || k === 'me') return G.mode === 'client' ? (G.remotes.get('host') ? G.remotes.get('host').team : 0) : G.team;
     if (k === FC.Net.myId) return G.team;
     if (k === 'bot' || k === 'gkR') return 1; if (k === 'gkL') return 0;
+    { const t = FC.TeamAI.teamOfId(k); if (t !== undefined) return t; }
     const r = G.remotes.get(k); return r ? r.team : dflt;
   }
   function trackTouches() {
@@ -10140,7 +10743,7 @@ FC.UI = (() => {
   }
   function endMatch(score) {
     if (G.matchOver) return;
-    G.matchOver = true; FC.Audio.whistle(); setTimeout(() => FC.Audio.whistle(), 600);
+    G.matchOver = true; FC.Audio.whistle(); setTimeout(() => FC.Audio.whistle(), 600); FC.Commentary.say('end'); FC.Audio.tension && FC.Audio.tension(0, G.world.map.id);
     const [a, b] = score, mine = G.team;
     let msg;
     if (a === b) msg = 'Empate!';
@@ -10149,7 +10752,7 @@ FC.UI = (() => {
     if (a !== b && (a > b ? 0 : 1) === mine) setTimeout(() => FC.Shop.add(50, 'vitória'), 900);
     FC.UI.final(true, score, msg, G.mode !== 'client');
     const result = a === b ? 'draw' : ((a > b ? 0 : 1) === mine ? 'win' : 'loss');
-    if (!G.tutorial) FC.Progress.ev('match', { result, level: G.vsBot ? FC.UI.botLevel : null, caos: !!G.caos, online: G.mode !== 'solo', conceded: score[1 - mine] });
+    if (!G.tutorial) FC.Progress.ev('match', { result, level: (G.vsBot || G.teamMode) ? FC.UI.botLevel : null, caos: !!G.caos, online: G.mode !== 'solo', conceded: score[1 - mine] });
     const sumEl = document.getElementById('fSum');
     sumEl.innerHTML = FC.Progress.summaryHTML();
     setTimeout(() => { if (G.matchOver) sumEl.innerHTML = FC.Progress.summaryHTML(); }, 1300);
@@ -10184,6 +10787,7 @@ FC.UI = (() => {
   function clearRemotes() { G.remotes.forEach(r => r.dispose()); G.remotes.clear(); G.hostStates = {}; }
   function nameOf(id) {
     if (id === 'bot' && G.bot) return G.bot.name;
+    { const b = FC.TeamAI.byId(id); if (b) return b.name; }
     if (id === 'me' || id === FC.Net.myId) return FC.UI.profile.name;
     const r = G.remotes.get(id); return r ? r.avatar.profile.name : '';
   }
@@ -10191,6 +10795,7 @@ FC.UI = (() => {
   /* ---------------- Rede ---------------- */
   // HOST
   FC.Net.on('join', (id, profile, reply) => {
+    if (String(G.code || '').startsWith('PUB') && G.remotes.size >= 7) { reply({ t: 'full' }); return; }   // sala pública: até 8 jogadores
     const counts = [0, 0]; counts[G.team]++; G.remotes.forEach(r => counts[r.team]++);
     const team = counts[0] <= counts[1] ? 0 : 1;
     G.profiles[id] = { profile, team };
@@ -10209,7 +10814,9 @@ FC.UI = (() => {
   // CLIENTE
   FC.Net.on('pj', d => { addRemote(d.id, d.profile, d.team); FC.UI.mini(`${d.profile.name} entrou`); });
   FC.Net.on('pl', d => { const n = nameOf(d.id); removeRemote(d.id); if (n) FC.UI.mini(`${n} saiu`); });
+  let lastSnapAt = 0;
   FC.Net.on('snap', d => {
+    lastSnapAt = performance.now();
     if (d.cl !== undefined && G.rule && G.rule.type === 'time') G.clock = d.cl;
     if (G.time - G.lastLocalHit > 0.3) G.ball.applyState(d.b, true);
     G.ball.mesh.visible = !d.hide;
@@ -10218,7 +10825,44 @@ FC.UI = (() => {
   FC.Net.on('goal', d => { G.score = d.score; FC.UI.setScore(G.score); celebrate(d.side, d.scorer, d); });
   FC.Net.on('reset', d => { G.ball.applyState(d.b, false); G.ball.inGoal = 0; });
   FC.Net.on('map', d => { FC.UI.mapId = d.map; loadMap(d.map); if (G.rule) { setupRule(G.rule.id); FC.Input.setEnabled(true); } G.me.spawn(G.team, G.world.map); G.score = [0, 0]; FC.UI.setScore(G.score); FC.UI.toast(G.world.map.title, 'O host trocou de campo'); });
-  FC.Net.on('hostLost', () => { if (G.state !== 'play' || G.mode !== 'client') return; FC.UI.toast('Conexão perdida', 'O host saiu da sala'); setTimeout(quit, 2200); });
+  // o dono da sala saiu: o jogador com o menor id vira o novo dono e a partida continua
+  let migrating = false;
+  FC.Net.on('hostLost', () => {
+    lastSnapAt = 0;
+    if (G.state !== 'play' || G.mode !== 'client' || migrating) return;
+    migrating = true;
+    FC.UI.toast('O dono da sala saiu', 'Trocando de dono, a partida continua...', 2600);
+    migrate().catch(() => {}).finally(() => { migrating = false; });
+  });
+  async function migrate() {
+    const code = G.code, profile = FC.Shop.profile(FC.UI.profile), keep = { score: G.score.slice(), rule: G.rule ? G.rule.id : 'free', clock: G.clock, team: G.team };
+    const ids = [FC.Net.myId, ...Array.from(G.remotes.keys()).filter(k => k !== 'host')].map(String).sort();
+    const iAmHost = ids[0] === String(FC.Net.myId);
+    clearRemotes(); FC.Net.leave();
+    const wait = ms => new Promise(r => setTimeout(r, ms));
+    if (iAmHost) {
+      for (let i = 0; i < 15; i++) {
+        try {
+          await FC.Net.host(code);
+          G.mode = 'host'; G.code = code; G.profiles = { host: { profile, team: keep.team } };
+          G.score = keep.score; FC.UI.setScore(G.score); FC.UI.setRoom(G.code, 1);
+          FC.UI.toast('Agora você é o dono da sala', 'Código: ' + code, 2600); return;
+        } catch (e) { FC.Net.leave(); await wait(1000); }
+      }
+    } else {
+      await wait(1800);
+      for (let i = 0; i < 12; i++) {
+        try {
+          const w = await FC.Net.join(code, profile, 4000);
+          G.mode = 'client'; G.team = w.team; G.score = w.score; FC.UI.setScore(G.score);
+          w.players.forEach(p => { if (p.id !== FC.Net.myId) addRemote(p.id, p.profile, p.team); });
+          if (w.ball) G.ball.applyState(w.ball, false);
+          FC.UI.setRoom(G.code, G.remotes.size + 1); FC.UI.mini('Voltou para a partida!', 1500); return;
+        } catch (e) { FC.Net.leave(); await wait(1200); }
+      }
+    }
+    FC.UI.toast('Conexão perdida', 'Não deu para continuar a partida'); setTimeout(quit, 2200);
+  }
 
   function onLocalHit(ball, dribbling) {
     G.lastLocalHit = G.time;
@@ -10246,6 +10890,8 @@ FC.UI = (() => {
       if (G.mode === 'host') { FC.Net.sendTo(best, msg); G.ignoreHits[best] = G.time + 0.6; } else if (G.mode === 'client') FC.Net.toHost(msg);
       if (stole && !soft) FC.UI.mini('Carrinho! Você roubou a bola', 1300);
     }
+    if (FC.TeamAI.active && FC.TeamAI.onTackle(G, ball, soft)) { stole = true; if (!soft) FC.UI.mini('Carrinho! Você roubou a bola', 1300); }
+    if (stole && !soft) FC.Commentary.say('tackle');
     if (stole && !G.tutorial) FC.Progress.ev('tackle');
     return stole;
   }
@@ -10285,6 +10931,7 @@ FC.UI = (() => {
     const min = FC.CONST.PLAYER_R * 2 - 0.08;
     const bodies = [];
     if (G.bot) bodies.push(G.bot);
+    FC.TeamAI.bots.forEach(b => bodies.push(b));
     G.keepers.forEach(k => bodies.push(k));
     G.remotes.forEach(r => bodies.push({ pos: r.pos, remote: true }));
     const push = (a, b, wa) => {
@@ -10330,9 +10977,13 @@ FC.UI = (() => {
     } else if (info.who === 'bot' && G.bot) {
       G.bot.av.celebrate(['aviao', 'joelho', 'danca', 'giro'][Math.floor(Math.random() * 4)]);
       FC.Shop.goalFx('confete', side, scene, G.world.map);
+    } else if (FC.TeamAI.byId(info.who)) {
+      FC.TeamAI.byId(info.who).av.celebrate(['aviao', 'joelho', 'danca', 'giro', 'dab'][Math.floor(Math.random() * 5)]);
+      FC.Shop.goalFx('confete', side, scene, G.world.map);
     } else if (!G.remotes.has(info.who)) FC.Shop.goalFx('confete', side, scene, G.world.map);
     const team = side > 0 ? 0 : 1;
     FC.Audio.goal(G.world.map.id); G.world.shakeNet(side); FC.juice('goal');
+    { const own = !info.who && scorer && /contra/.test(scorer); FC.Commentary.say(own ? 'own' : 'goal', own ? null : (nameOf(info.who === mine ? 'me' : info.who) || '').split(' ')[0], { golaco: !!info.label }); }
     const lb = info.label;
     FC.UI.toast(lb ? lb.title : 'GOOOL!', `${lb ? lb.sub + ' · ' : ''}${scorer ? scorer + ' · ' : ''}${FC.TEAMS[team].name} ${G.score[0]} – ${G.score[1]}`, 3200);
     if (lb) FC.Audio.uh && FC.Audio.uh(G.world.map.id);
@@ -10342,7 +10993,7 @@ FC.UI = (() => {
     const authoritative = G.mode !== 'client';
     for (const [type, val] of G.ball.events) {
       if (type === 'bounce') FC.Audio.bounce(val, G.world.map.surface);
-      else if (type === 'post') { FC.Audio.post(val); if (val > 6) FC.juice('post'); if (val > 8) { FC.Audio.uh(G.world.map.id); FC.UI.mini('NA TRAVE!', 1200); } }
+      else if (type === 'post') { FC.Audio.post(val); if (val > 6) { FC.juice('post'); FC.Commentary.say('post'); } if (val > 8) { FC.Audio.uh(G.world.map.id); FC.UI.mini('NA TRAVE!', 1200); } }
       else if (type === 'net') FC.Audio.net();
       else if (type === 'wall') FC.Audio.wall(val);
       else if (type === 'body') FC.Audio.touch();
@@ -10370,13 +11021,14 @@ FC.UI = (() => {
   function stopCelebs() {
     G.celebMe = false; FC.UI.celebBar(null);
     if (G.me) { G.me.avatar.stopCeleb(); G.me.celebT = 0; G.me.avatar.setFirstPerson(!G.me.thirdPerson); }
-    if (G.bot) G.bot.av.stopCeleb(); G.remotes.forEach(r => r.avatar.stopCeleb());
+    if (G.bot) G.bot.av.stopCeleb(); G.remotes.forEach(r => r.avatar.stopCeleb()); FC.TeamAI.bots.forEach(b => b.av.stopCeleb());
   }
   function kickoff() {
     stopCelebs();
     G.ball.reset();
     G.me.spawn(G.team, G.world.map);
     if (G.bot) G.bot.spawn(G.world.map);
+    FC.TeamAI.spawnAll(G.world.map);
     G.keepers.forEach(k => k.spawn(G.world.map));
     if (G.mode === 'host') FC.Net.broadcast({ t: 'kickoff', b: G.ball.getState() });
     FC.Audio.whistle();
@@ -10468,6 +11120,13 @@ FC.UI = (() => {
     if (G.netAcc >= 1 / FC.CONST.NET_RATE) { G.netAcc = 0; netTick(); }
   }
 
+  FC._step = dt => playFrame(dt); // usado nos testes automáticos
+  // companheiros de time (para o passe inteligente)
+  FC.getMates = () => {
+    const out = FC.TeamAI.bots.filter(b => b.team === G.team && !b.stun);
+    G.remotes.forEach(r => { if (r.team === G.team && r.state) out.push({ pos: r.pos, vel: new V3(r.state.v[0], 0, r.state.v[1]) }); });
+    return out;
+  };
   function playFrame(dt) {
     // pausa de verdade fora do online (contra o bot / treino): o jogo congela
     if (G.paused && G.mode === 'solo') {
@@ -10490,6 +11149,7 @@ FC.UI = (() => {
     // só conta quem está disputando a bola de verdade (com posse e de pé)
     G.remotes.forEach(r => { if (r.pos.y < 1 && r.state && r.state.hb && !(r.state.fx & 3)) rd = Math.min(rd, Math.hypot(r.pos.x - bp.x, r.pos.z - bp.z) - 0.25); });
     if (G.bot && G.bot.hasBall) rd = Math.min(rd, Math.hypot(G.bot.pos.x - bp.x, G.bot.pos.z - bp.z) - 0.25);
+    rd = Math.min(rd, FC.TeamAI.rivalDist(G));
     G.me.rivalDist = rd;
     // quem está com a bola nas mãos (goleiro)
     G.ballHeldBy = G.me.gkHold ? 'me' : null;
@@ -10515,6 +11175,10 @@ FC.UI = (() => {
     }
     G.passToBot = Math.max(0, (G.passToBot || 0) - dt);
     if (G.bot && G.goalTimer <= 0) G.bot.update(dt, G);
+    if (FC.TeamAI.active) FC.TeamAI.update(G, dt);
+    FC.Commentary.update(G, dt);
+    // cliente: sem notícias do dono da sala há 5 s -> considera que ele saiu (a conexão às vezes demora a avisar)
+    if (G.mode === 'client' && lastSnapAt && performance.now() - lastSnapAt > 5000 && !migrating) { lastSnapAt = 0; FC.Net.emitHostLost && FC.Net.emitHostLost(); }
     if (G.goalTimer <= 0) G.keepers.forEach(k => k.update(dt, G));
     // janela de comemoração do seu gol: 1, 2 ou 3
     if (G.celebMe && G.goalTimer > 0) {
