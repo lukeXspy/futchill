@@ -116,6 +116,13 @@ body.replaying #olePop{display:none}
 #gkPanel{position:absolute;right:14px;top:64px;display:flex;flex-direction:column;gap:3px;background:rgba(8,12,22,.75);border:2px solid #d9f99d;border-radius:12px;padding:8px 12px;font-size:13px;max-width:290px}
 #gkPanel b{font-family:var(--cond);font-size:22px;color:#d9f99d;letter-spacing:.06em}
 body.replaying #gkPanel{display:none!important}
+#stam{position:absolute;left:50%;top:calc(50% + 46px);transform:translateX(-50%);width:84px;height:6px;border-radius:4px;background:rgba(8,12,22,.55);overflow:hidden;transition:opacity .4s}
+#stam.hide{opacity:0}
+#stam i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#a3e635,#facc15);transform-origin:left;border-radius:4px}
+#stam.low i{background:linear-gradient(90deg,#ef4444,#f97316)}
+#radar{position:absolute;left:14px;top:14px;width:168px;height:108px;border-radius:10px;background:rgba(8,12,22,.55);border:1px solid rgba(255,255,255,.12)}
+body.replaying #radar,body.replaying #stam,body.celebrating #radar{display:none}
+body.touchMode #radar{left:auto;right:14px;top:60px;width:126px;height:81px}
 #possess{position:absolute;left:50%;top:calc(50% + 22px);transform:translateX(-50%);font-size:12px;font-weight:700;background:rgba(94,234,212,.85);color:#04201b;padding:2px 10px;border-radius:999px}
 #useTip{position:absolute;left:50%;bottom:104px;transform:translateX(-50%);font-size:14px;font-weight:700;text-shadow:0 1px 6px #000}
 #cross.armed{width:22px;height:22px;margin:-11px;background:transparent;border:2px solid #f87171;box-shadow:0 0 0 1px rgba(0,0,0,.4)}
@@ -292,6 +299,7 @@ body.replaying #touchUI{display:none}
 .tb.sm{width:58px;height:58px}
 .tb[data-a=chapa]{right:96px;bottom:84px}.tb[data-a=trivela]{right:20px;bottom:110px}
 .tb[data-a=slide]{right:176px;bottom:70px}.tb[data-a=dribble]{right:170px;bottom:-2px}
+.tb[data-a=guard]{right:250px;bottom:40px;background:rgba(96,165,250,.32);border-color:#60a5fa}
 .tb[data-a=firula]{right:186px;bottom:140px;background:rgba(250,204,21,.32);border-color:#facc15}
 .tb[data-a=jump]{right:42px;bottom:176px}.tb[data-a=sprint]{right:118px;bottom:156px}
 .tb.tog.on{background:rgba(163,230,53,.55);border-color:#a3e635}
@@ -430,6 +438,8 @@ body.touchMode #tut{top:56px;z-index:6}
   <div id="replayTag"><span></span>REPLAY <small>clique para pular</small></div>
   <div id="useTip"></div>
   <div id="possess" class="hidden">Bola no pé</div>
+  <div id="stam" class="hide"><i></i></div>
+  <canvas id="radar" width="168" height="108"></canvas>
   <div id="gkPanel" class="hidden"></div>
   <div id="hudCoins"><span id="hudLv">Nv 1</span><span class="coin"></span><span class="coins">0</span></div>
   <div id="xpFloat"></div>
@@ -643,7 +653,7 @@ FC.util = {
    Mostra a versão no menu e avisa quando existe uma versão
    mais nova publicada (lê version.json do site, sem cache).
    ========================================================= */
-FC.VERSION = { n: '3.1', build: '1796313676', date: '03/12/2026' };
+FC.VERSION = { n: '3.2', build: '1796314279', date: '03/12/2026' };
 FC.Version = (() => {
   const dev = FC.VERSION.build.indexOf('__') === 0;
   let shown = false;
@@ -854,6 +864,8 @@ FC.Audio = (() => {
   function jet() { burst('lowpass', 1200, 0.12, 0.01, 0.12); }
   // torcida: "uhhh" em chute na trave / grande defesa
   function uh(mapId) { if (!ctx) return; const p = mapId === 'arena' ? 0.35 : 0.14; burst('bandpass', 420, p, 0.15, 1.3, ambBus, 1.2); burst('bandpass', 700, p * 0.6, 0.2, 1.0, ambBus, 1.4); }
+  // passos: grama abafada, concreto/areia mais secos
+  function step(v, surf) { if (!ctx) return; const hard = surf === 'concrete'; burst(hard ? 'bandpass' : 'lowpass', hard ? 1400 : 520 + v * 40, 0.025 + Math.min(0.03, v * 0.004), 0.002, hard ? 0.05 : 0.08, sfxBus, hard ? 1.5 : 1); }
   function ui() { tone(660, 'sine', 0.06, 0.003, 0.08); }
   // torcida empolgada: um ruído contínuo que sobe quando a bola chega perto do gol
   let tenseG = null, tenseMap = '';
@@ -897,7 +909,7 @@ FC.Audio = (() => {
   }
   // pausa todo o som (jogo em segundo plano)
   function suspend(on) { if (!ctx) return; try { on ? ctx.suspend() : ctx.resume(); } catch (e) { } }
-  return { tension, boo, applause, fanfare, levelUp, setVolume, suspend, vol, init, uh, zap, launch, boom, shot, hook, whoosh, pickup, drop, slip, jet, setAmbient, setMusic, isMusic: () => musicOn, kick, touch, bounce, post, net, wall, whistle, goal, ui };
+  return { step, tension, boo, applause, fanfare, levelUp, setVolume, suspend, vol, init, uh, zap, launch, boom, shot, hook, whoosh, pickup, drop, slip, jet, setAmbient, setMusic, isMusic: () => musicOn, kick, touch, bounce, post, net, wall, whistle, goal, ui };
 })();
 
 </script>
@@ -6588,7 +6600,7 @@ FC.Avatar = (() => {
       const yaw = this.root.rotation.y, vs = this._vs, spd = Math.hypot(vs.x, vs.z);
       // corpo vira para onde está correndo (com a bola, chutando ou de goleiro fica de frente para a mira)
       let want = 0;
-      const free = !a.ball && !((a.charge || 0) > 0.02) && !this.act && !a.gk && !a.hold && !a.dive && !this.celeb && !a.slide && !this.fp;
+      const free = !a.ball && !((a.charge || 0) > 0.02) && !this.act && !a.gk && !a.guard && !a.hold && !a.dive && !this.celeb && !a.slide && !this.fp;
       if (free && spd > 1.4) { const d = U.angDiff(yaw, Math.atan2(-vs.x, -vs.z)); if (Math.abs(d) < 2.2) want = U.clamp(d, -1.4, 1.4) * Math.min(1, (spd - 1.4) / 2.2); }
       this.visOff += (want - this.visOff) * Math.min(1, dt * 6);
       const vy = yaw + this.visOff; this.root.rotation.y = vy;
@@ -6894,6 +6906,30 @@ FC.Avatar = (() => {
           this.body.position.y = damp('by', -0.08, k); this.body.rotation.x = damp('bx', -0.18, k);
         }
       }
+      // ---- postura de defesa: base baixa, joelhos flexionados, braços abertos para fechar o espaço
+      if (a.guard && !a.gk) {
+        const k = Math.min(1, dt * 12), w = runAmt;
+        L.knee.rotation.x = damp('lK', Math.min(L.knee.rotation.x, -0.42), k); R.knee.rotation.x = damp('rK', Math.min(R.knee.rotation.x, -0.42), k);
+        L.thigh.rotation.x = damp('lT', L.thigh.rotation.x * 0.6 + 0.3, k); R.thigh.rotation.x = damp('rT', R.thigh.rotation.x * 0.6 + 0.3, k);
+        this.body.position.y = damp('by', -0.1, k); this.body.rotation.x = damp('bx', -0.24 - w * 0.05, k);
+        this.arms[0].sh.rotation.x = damp('a0x', 0.35, k); this.arms[1].sh.rotation.x = damp('a1x', 0.35, k);
+        this.arms[0].sh.rotation.z = damp('a0z', -0.62, k); this.arms[1].sh.rotation.z = damp('a1z', 0.62, k);
+        this.arms[0].el.rotation.x = damp('e0', 0.6, k); this.arms[1].el.rotation.x = damp('e1', 0.6, k);
+      }
+      // ---- sem fôlego e parado: mãos nos joelhos
+      if (a.tired && sp0 < 1.2 && !act && !a.gk && !this.celeb) {
+        const k = Math.min(1, dt * 6);
+        this.body.rotation.x = damp('bx', -0.5, k); this.body.position.y = damp('by', -0.08, k);
+        L.knee.rotation.x = damp('lK', -0.35, k); R.knee.rotation.x = damp('rK', -0.35, k); L.thigh.rotation.x = damp('lT', 0.25, k); R.thigh.rotation.x = damp('rT', 0.25, k);
+        this.arms[0].sh.rotation.x = damp('a0x', 0.85, k); this.arms[1].sh.rotation.x = damp('a1x', 0.85, k);
+        this.arms[0].sh.rotation.z = damp('a0z', -0.15, k); this.arms[1].sh.rotation.z = damp('a1z', 0.15, k);
+        this.arms[0].el.rotation.x = damp('e0', 0.25, k); this.arms[1].el.rotation.x = damp('e1', 0.25, k);
+      }
+      // ---- pedindo a bola: braço levantado
+      if (this.callT > 0) {
+        this.callT -= dt; const k = Math.min(1, dt * 16);
+        this.arms[1].sh.rotation.x = damp('a1x', 2.85, k); this.arms[1].sh.rotation.z = damp('a1z', 0.3, k); this.arms[1].el.rotation.x = damp('e1', 0.15, k);
+      }
       if (this.celeb) this.applyCeleb(dt);
       if (!this.fp) this.head.rotation.x = FC.util.clamp(-(a.pitch || 0) * 0.6 + (this.headNod || 0), -0.6, 0.6);
       if (this.m3d) {
@@ -6910,6 +6946,8 @@ FC.Avatar = (() => {
           if (PW) mx(...PW);
         }
         if (this.idleT > 4 && !act) mx(0, 0, 0, 1);   // braços cruzados parado
+        if (a.guard || (a.tired && sp0 < 1.2 && !act)) mx(1, 1, 1, 1);
+        if (this.callT > 0) mx(0, 0, 0, 1);
         this.procT = W;
         FC.Model.apply(this, dt, a);
       }
@@ -7226,7 +7264,7 @@ FC.Input = (() => {
       sprint: k('ShiftLeft') || k('ShiftRight'),
       shoot: mouse.l || mouse.tl || k('KeyJ'), pass: mouse.r || mouse.tr || k('KeyK'),
       chapa: k('KeyQ'), trivela: k('KeyE'),
-      jump: k('Space'), slide: k('KeyC'), dribble: k('KeyF'), cam: k('KeyV'), firula: k('KeyX'),
+      jump: k('Space'), slide: k('KeyC'), dribble: k('KeyF'), cam: k('KeyV'), firula: k('KeyX'), guard: k('KeyZ') || k('ControlLeft'), call: k('KeyT'),
       reset: k('KeyR'), score: k('Tab'), music: k('KeyM'), pause: k('Escape') || k('KeyP'),
       enter: k('Enter') || k('NumpadEnter'),
       item1: k('Digit1') || k('Numpad1') || k('KeyG'), item2: k('Digit2') || k('Numpad2') || k('KeyH'), item3: k('Digit3') || k('Numpad3'),
@@ -7256,7 +7294,8 @@ FC.Input = (() => {
       a.slide = a.slide || b(1);
       a.dribble = a.dribble || b(2);
       a.cam = a.cam || b(3);
-      a.firula = a.firula || b(11);          // R3 (apertar o analógico direito)
+      a.firula = a.firula || b(11);
+      a.guard = a.guard || (b(4) && !a.shoot);   // LB segurado (sem a bola vira postura de defesa)          // R3 (apertar o analógico direito)
       a.chapa = a.chapa || b(4);
       a.trivela = a.trivela || b(5);
       a.pass = a.pass || b(6);
@@ -7273,7 +7312,7 @@ FC.Input = (() => {
     if (FC.Touch && enabled) FC.Touch.apply(a, dt, settings.sens);
     // bordas (apertou neste quadro)
     a.pressed = {};
-    for (const n of ['jump', 'slide', 'dribble', 'firula', 'cam', 'reset', 'music', 'pause', 'shoot', 'pass', 'item1', 'item2', 'item3', 'chapa', 'trivela', 'enter']) {
+    for (const n of ['jump', 'slide', 'dribble', 'firula', 'sprint', 'call', 'cam', 'reset', 'music', 'pause', 'shoot', 'pass', 'item1', 'item2', 'item3', 'chapa', 'trivela', 'enter']) {
       a.pressed[n] = a[n] && !prev[n]; a.released = a.released || {}; a.released[n] = !a[n] && prev[n]; prev[n] = a[n];
     }
     if (!enabled) { a.moveX = a.moveY = a.lookDX = a.lookDY = 0; }
@@ -7345,13 +7384,29 @@ FC.Player = (() => {
       this.firulaCD = Math.max(0, (this.firulaCD || 0) - dt); this.oleT = Math.max(0, (this.oleT || 0) - dt); this.superShot = Math.max(0, (this.superShot || 0) - dt);
       this.tackleCD = Math.max(0, (this.tackleCD || 0) - dt); this.poke = Math.max(0, (this.poke || 0) - dt);
       this.updateFirula(dt);
+      this.dodgeT = Math.max(0, (this.dodgeT || 0) - dt); this.burstT = Math.max(0, (this.burstT || 0) - dt); this.dashCD = Math.max(0, (this.dashCD || 0) - dt);
       if (!this.isKeeper && !this.gkHold && this.diveT > 0.25) this.diveT = 0.25;
       const locked = this.freezeT > 0 || this.stunT > 0;
       const wish = new V3().addScaledVector(r, inp.moveX).addScaledVector(f, inp.moveY);
       if (wish.lengthSq() > 1) wish.normalize();
       if (locked) wish.set(0, 0, 0);
       if (this.celebT > 0) { this.celebT -= dt; wish.set(0, 0, 0); }
-      let target = (inp.sprint ? C.SPRINT : C.WALK) * surf.grip * (this.boostT > 0 ? 1.45 : 1);
+      // ---- ESTAMINA: correr gasta, trotar recupera; zerou = fica "morto" até recuperar um pouco
+      if (this.stam === undefined) { this.stam = 1; this.tired = false; this.restT = 0; }
+      const infinite = this.isKeeper || this.gkHold || this.boostT > 0 || this.sweeper;
+      const hs0 = Math.hypot(this.vel.x, this.vel.z);
+      const wantSprint = inp.sprint && !this.tired && hs0 > 1 && !this.guard;
+      if (wantSprint && !infinite) { this.stam = Math.max(0, this.stam - dt * (this.hasBall ? 0.17 : 0.13)); this.restT = 0; }
+      else { this.restT += dt; if (this.restT > 0.6) this.stam = Math.min(1, this.stam + dt * (hs0 < 1 ? 0.3 : 0.2)); }
+      if (infinite) this.stam = Math.min(1, this.stam + dt * 0.5);
+      if (this.stam <= 0.001 && !this.tired) { this.tired = true; FC.UI.mini('Sem fôlego! Trote um pouco para recuperar', 1300); }
+      if (this.tired && this.stam > 0.35) this.tired = false;
+      // explosão: apertar correr com fôlego dá uma arrancada curta (custa estamina)
+      if (inp.pressed.sprint && !this.tired && this.stam > 0.25 && hs0 > 0.5 && !infinite) { this.burstT = 0.45; this.stam -= 0.1; }
+      // ---- POSTURA DE DEFESA (Z / Ctrl): anda de lado, mais devagar, corpo fechado e pronto para cortar a bola
+      this.guard = !!inp.guard && !this.hasBall && !this.isKeeper && !this.gkHold && this.onGround && this.slideT <= 0;
+      let target = (wantSprint ? C.SPRINT * (this.burstT > 0 ? 1.16 : 1) : C.WALK * (this.tired ? 0.82 : 1)) * surf.grip * (this.boostT > 0 ? 1.45 : 1);
+      if (this.guard) target = C.WALK * 0.62 * surf.grip;
       if (this.chargeType) target *= 0.72;
       if (inp.dribble) target *= 0.85;
       this.slideCD = Math.max(0, this.slideCD - dt);
@@ -7370,11 +7425,13 @@ FC.Player = (() => {
         if (this.slideT <= 0) this.slideCD = 1.1;   // carrinho tem recarga: não dá para emendar
       } else {
         const grip = this.slipT > 0 ? 0.12 : 1;
-        let accMul = 1;   // peso: mudar de direção correndo custa mais; soltar o direcional desliza um pouco
+        let accMul = hSpeed < 2 ? 1.3 : hSpeed > 6 ? 0.85 : 1;   // 1º passo rápido, topo de velocidade mais "pesado"
+        // peso: mudar de direção correndo custa mais; soltar o direcional desliza um pouco
         if (this.onGround) {
           const wl = Math.hypot(wish.x, wish.z);
           if (wl < 0.05) accMul = 0.72;
-          else if (hSpeed > 4.2) { const cos = (wish.x * this.vel.x + wish.z * this.vel.z) / (wl * hSpeed); accMul = cos < -0.2 ? 0.55 : cos < 0.55 ? 0.72 : 1; }
+          else if (hSpeed > 4.2) { const cos = (wish.x * this.vel.x + wish.z * this.vel.z) / (wl * hSpeed); accMul *= cos < -0.2 ? 0.6 : cos < 0.55 ? 0.78 : 1; }
+          if (this.guard) accMul = 1.6;   // na defesa o pé é leve: muda de direção rápido
         }
         const acc = C.ACCEL * accMul * surf.grip * grip * (this.onGround ? 1 : (this.jetT > 0 ? 0.6 : 0.25)) * dt;
         if (this.slipT > 0 && this.onGround) { this.yaw += Math.sin(this.time * 9) * 1.4 * dt; }
@@ -7388,6 +7445,14 @@ FC.Player = (() => {
           if (this.tackleCD > 0) FC.UI.mini('Bote recarregando…', 500);
           else { this.tackleCD = 1.0; this.poke = 0.28; this.vel.addScaledVector(f, 5.2); this.cancelCharge(); this.avatar.play('pass', 0.55); FC.Audio.whoosh(); }
         }
+      }
+      // dash lateral na postura de defesa (pulo vira um passo rápido)
+      if (this.guard && inp.pressed.jump && !locked) {
+        if (this.dashCD <= 0 && this.stam > 0.08) {
+          const dw = wish.lengthSq() > 0.01 ? wish.clone().normalize() : r.clone();
+          this.vel.x = dw.x * 10.5; this.vel.z = dw.z * 10.5; this.dashCD = 0.55; this.stam = Math.max(0, this.stam - 0.08); FC.Audio.whoosh();
+        }
+        inp.pressed.jump = false;
       }
       // pulo
       if (inp.pressed.jump && this.onGround && this.slideT <= 0 && !locked) { this.vel.y = C.JUMP_V; this.onGround = false; }
@@ -7438,8 +7503,11 @@ FC.Player = (() => {
       this.avatar.root.position.copy(this.pos);
       this.avatar.root.rotation.y = this.yaw;
       this.avatar.animate(dt, { speed: Math.hypot(this.vel.x, this.vel.z), charge: this.chargeType ? this.charge : 0, slide: this.slideT > 0, air: !this.onGround && !(this.diveT > 0), pitch: this.pitch, turn: this.turnRate, ball: this.hasBall,
-        gk: !!this.isKeeper, hold: !!this.gkHold, dive: this.diveT > 0 ? this.diveDir : 0 });
+        gk: !!this.isKeeper, hold: !!this.gkHold, dive: this.diveT > 0 ? this.diveDir : 0, guard: this.guard, tired: this.tired });
       this.avatar.setFx(this.fxBits(), dt);
+      // passos
+      { const hsp = Math.hypot(this.vel.x, this.vel.z), st = Math.floor(this.avatar.phase / Math.PI);
+        if (st !== this._step) { this._step = st; if (this.onGround && hsp > 1.6 && FC.Audio.step) FC.Audio.step(hsp, world.map.surface); } }
       this.avatar.setKeeper(!!this.isKeeper);
     }
     fxBits() { return (this.freezeT > 0 ? 1 : 0) | (this.stunT > 0 ? 2 : 0) | (this.jetting ? 4 : 0) | (this.boostT > 0 ? 8 : 0) | (this.magnetT > 0 ? 16 : 0); }
@@ -7555,10 +7623,10 @@ FC.Player = (() => {
         if (off > 1.3 || footY > 0.9 || this.slideT > 0 || this.contest > 0.25) {
           this.hasBall = false; this.touchCD = this.contest > 0.25 ? 0.7 : 0.25; this.contest = 0;
         }
-      } else if (!this.pendingKick && this.touchCD <= 0 && footY < (this.passTarget > 0 ? 0.95 : 0.6) && myBallDist < C.PLAYER_R + R + (this.passTarget > 0 ? 0.7 : 0.45) && this.slideT <= 0) {
+      } else if (!this.pendingKick && this.touchCD <= 0 && footY < (this.passTarget > 0 ? 0.95 : this.guard ? 1.0 : 0.6) && myBallDist < C.PLAYER_R + R + (this.passTarget > 0 ? 0.7 : this.guard ? 0.75 : 0.45) && this.slideT <= 0) {
         // domina: só se a bola não vier rápida demais (passe do goleiro: domínio facilitado)
         const rv = Math.hypot(ball.vel.x - this.vel.x, ball.vel.z - this.vel.z);
-        const lim = (this.passTarget > 0 ? 22 : 11) + (inp.dribble ? 4 : 0);
+        const lim = (this.passTarget > 0 ? 22 : 11) + (inp.dribble ? 4 : 0) + (this.guard ? 8 : 0);   // de postura corta até bola forte
         if (rv >= lim && rv < lim + 12 && this.touchCD <= 0) {
           // DOMÍNIO: bola forte demais para grudar -> amortece no pé (primeiro toque) e domina logo depois
           const k2 = clamp((rv - lim) / 12, 0, 1);
@@ -7594,8 +7662,15 @@ FC.Player = (() => {
         // FLICK (Q / LB com a bola no pé): levanta a bola com o seu embalo — correndo ela vai na sua frente
         if (inp.pressed.chapa && !this.chargeType && !this.isKeeper) { this.flick(ball, f); return; }
         // drible rápido (toque em F): joga a bola para o lado e solta a posse um instante
+        if (inp.pressed.dribble && Math.abs(inp.moveX) < 0.3 && inp.moveY > 0.3 && hs > 3) {
+          // EMPURRAR A BOLA: toque longo para frente para ganhar na velocidade (e escapar do bote)
+          const v = f.clone().multiplyScalar(hs + 4.2); v.y = 0.4;
+          this.hasBall = false; this.touchCD = 0.18; this.dodgeT = 0.4;
+          this.applyHit(ball, v, new V3(), 0.15, true); this.avatar.play('pass', 0.35);
+          return;
+        }
         if (inp.pressed.dribble) {
-          const side = inp.moveX >= 0 ? 1 : -1;
+          const side = inp.moveX >= 0 ? 1 : -1; this.dodgeT = 0.4;
           const v = f.clone().multiplyScalar(hs * 0.7).addScaledVector(r, side * 4.4); v.y = 0.5;
           this.vel.addScaledVector(r, side * 3.4); this.avatar.play('dribble', 0.5, side);
           this.hasBall = false; this.touchCD = 0.22;
@@ -7628,7 +7703,7 @@ FC.Player = (() => {
     /* ---------- FIRULAS (dribles de rua) ---------- */
     startFirula(ball, f, r, inp, hs) {
       const foe = this.nearFoe !== undefined ? this.nearFoe : 99;
-      this.firulaCD = 0.85;
+      this.firulaCD = 0.85; this.dodgeT = 0.45; this.firulaN = (this.firulaN || 0) + 1;
       this.ole = { t: 0, near: foe < 2.8, d0: foe };
       let kind;
       if (inp.moveY < -0.4) kind = 'puxada';
@@ -7912,7 +7987,7 @@ FC.Player = (() => {
         p: [r2(this.pos.x), r2(this.pos.y), r2(this.pos.z)], y: r2(this.yaw), pt: r2(this.pitch),
         v: [r2(this.vel.x), r2(this.vel.z)], ch: this.chargeType ? r2(this.charge) : 0,
         sl: this.slideT > 0 ? 1 : 0, a: this.onGround ? 0 : 1, k: this.kickCount, kp: r2(this.lastKickPower), fx: this.fxBits(), hb: this.hasBall ? 1 : 0,
-        gk: this.isKeeper ? 1 : 0, gh: this.gkHold ? 1 : 0, dv: this.diveT > 0 ? this.diveDir : 0,
+        gk: this.isKeeper ? 1 : 0, gh: this.gkHold ? 1 : 0, dv: this.diveT > 0 ? this.diveDir : 0, gd: this.guard ? 1 : 0,
         ac: this.avatar.playCount || 0, an: this.avatar.lastPlay || null
       };
     }
@@ -7947,7 +8022,7 @@ FC.Player = (() => {
       const dy = FC.util.angDiff(this.yaw, this.tYaw) * k; this.yaw += dy;
       this.turnRate = lerp(this.turnRate || 0, dt > 0 ? dy / dt : 0, Math.min(1, dt * 8));
       this.avatar.root.position.copy(this.pos); this.avatar.root.rotation.y = this.yaw;
-      this.avatar.animate(dt, { speed: Math.hypot(s.v[0], s.v[1]), charge: s.ch, slide: !!s.sl || (s.ac === undefined && !!(s.fx & 2)), air: !!s.a && !s.dv, pitch: s.pt, turn: this.turnRate, ball: !!s.hb, gk: !!s.gk, hold: !!s.gh, dive: s.dv || 0 });
+      this.avatar.animate(dt, { speed: Math.hypot(s.v[0], s.v[1]), charge: s.ch, slide: !!s.sl || (s.ac === undefined && !!(s.fx & 2)), air: !!s.a && !s.dv, pitch: s.pt, turn: this.turnRate, ball: !!s.hb, gk: !!s.gk, hold: !!s.gh, dive: s.dv || 0, guard: !!s.gd });
       this.avatar.setFx(s.fx || 0, dt);
       this.avatar.setKeeper(!!s.gk);
       if (this.avatar.tag) this.avatar.tag.visible = true;
@@ -8646,8 +8721,10 @@ FC.Bots = (() => {
         this.vel.x = this.slideDir.x * (2 + 8 * k); this.vel.z = this.slideDir.z * (2 + 8 * k);
         if (!this.slideWon && Math.hypot(bp.x - this.pos.x, bp.z - this.pos.z) < 1.3 && bp.y < 0.8) {
           this.slideWon = true;
-          if (me.hasBall) { me.hasBall = false; me.touchCD = 1.0; me.stunT = Math.max(me.stunT || 0, 0.6); me.cancelCharge(); FC.UI.mini(`${this.name} te deu um carrinho`, 1400); FC.Input.rumble(0.6, 200); if (FC.juice) FC.juice('hit'); }
-          ball.hit(this.slideDir.clone().multiplyScalar(3).setY(0.3), new V3(), 'bot'); FC.Audio.touch();
+          const dodged = me.hasBall && me.dodgeT > 0;
+          if (dodged) { FC.UI.mini('Esquivou do carrinho!', 1000); this.stun = Math.max(this.stun || 0, 0.5); }
+          else if (me.hasBall) { me.hasBall = false; me.touchCD = 1.0; me.stunT = Math.max(me.stunT || 0, 0.6); me.cancelCharge(); FC.UI.mini(`${this.name} te deu um carrinho`, 1400); FC.Input.rumble(0.6, 200); if (FC.juice) FC.juice('hit'); }
+          if (!dodged) { ball.hit(this.slideDir.clone().multiplyScalar(3).setY(0.3), new V3(), 'bot'); FC.Audio.touch(); }
         }
         if (this.slideT <= 0 && this.slideWon && Math.hypot(bp.x - this.pos.x, bp.z - this.pos.z) < 2.6) { this.hasBall = true; this.cd = 0; }
       }
@@ -8683,7 +8760,7 @@ FC.Bots = (() => {
       } else if (!locked && this.slideT <= 0 && this.cd <= 0 && !G.ballHeldBy && dBall < C.PLAYER_R + R + (G.passToBot > 0 ? 0.7 : 0.45) && bp.y < (G.passToBot > 0 ? 1.0 : 0.7)) {
         // domina bola livre, ou rouba do jogador ficando colado
         if (!me.hasBall) { const rv = Math.hypot(ball.vel.x - this.vel.x, ball.vel.z - this.vel.z); if (rv < (G.passToBot > 0 ? 22 : 13)) { this.hasBall = true; G.passToBot = 0; } }
-        else { this.stealing = (this.stealing || 0) + dt; if (this.stealing > L.stealT && dBall < meDistBall + 0.25) { this.hasBall = true; me.hasBall = false; me.touchCD = 0.7; FC.UI.mini(`${this.name} roubou a bola`, 1200); } }
+        else { this.stealing = me.dodgeT > 0 ? 0 : (this.stealing || 0) + dt; if (this.stealing > L.stealT && dBall < meDistBall + 0.25) { this.hasBall = true; me.hasBall = false; me.touchCD = 0.7; FC.UI.mini(`${this.name} roubou a bola`, 1200); } }
       } else this.stealing = 0;
 
       if (this.hasBall) {
@@ -8902,6 +8979,19 @@ FC.TeamAI = (() => {
     return false;
   }
 
+  // você pediu a bola (T): o companheiro que está com ela toca para você
+  function callBall(G) {
+    if (!S) return false;
+    const h = holder(G); if (!h || h.obj === G.me || h.team !== 0 || !h.obj.hasBall) return false;
+    const b = h.obj, lead = G.me.pos.clone().addScaledVector(G.me.vel, 0.45);
+    const dist = Math.hypot(lead.x - b.pos.x, lead.z - b.pos.z); if (dist < 1.5) return false;
+    const sp = clamp(6 + dist * 0.75, 8, 21), lob = !laneClear(G, b.pos, lead, b.team) && dist > 8;
+    kickTo(G, b, lead, lob ? sp * 0.75 : sp, lob ? 6.5 : 0.6);
+    G.me.touchCD = 0; G.me.passTarget = dist / sp + 0.8;
+    FC.UI.mini(`${b.name} ouviu e tocou para você!`, 1100);
+    return true;
+  }
+
   /* ---------- atualização de todos os bots ---------- */
   function update(G, dt) {
     if (!S) return;
@@ -8989,11 +9079,13 @@ FC.TeamAI = (() => {
         if (!b.slideWon && dBall < 1.3 && bp.y < 0.8) {
           b.slideWon = true;
           const h2 = holder(G);
-          if (h2 && h2.team !== b.team) {
+          const dodged = h2 && h2.obj === G.me && G.me.dodgeT > 0;   // você tocou a bola na hora certa: o carrinho passa vazio
+          if (dodged) { FC.UI.mini('Esquivou do carrinho!', 1000); b.stun = Math.max(b.stun || 0, 0.5); }
+          else if (h2 && h2.team !== b.team) {
             if (h2.obj === G.me) { G.me.hasBall = false; G.me.touchCD = 1; G.me.stunT = Math.max(G.me.stunT || 0, 0.6); G.me.cancelCharge(); FC.UI.mini(`${b.name} te deu um carrinho`, 1300); FC.Input.rumble(0.6, 200); FC.juice && FC.juice('hit'); }
             else if (h2.obj.hasBall !== undefined && !h2.obj.hold) { h2.obj.hasBall = false; h2.obj.cd = 1; h2.obj.stun = Math.max(h2.obj.stun || 0, 0.6); }
           }
-          ball.hit(b.slideDir.clone().multiplyScalar(3).setY(0.3), new V3(), b.id); FC.Audio.touch();
+          if (!dodged) { ball.hit(b.slideDir.clone().multiplyScalar(3).setY(0.3), new V3(), b.id); FC.Audio.touch(); }
         }
       } else if (b.stun > 0) { b.vel.x *= Math.exp(-4 * dt); b.vel.z *= Math.exp(-4 * dt); }
       else if (G.goalTimer > 0) { b.vel.x *= Math.exp(-3 * dt); b.vel.z *= Math.exp(-3 * dt); }
@@ -9038,6 +9130,7 @@ FC.TeamAI = (() => {
           // rouba de você ficando colado
           b.stealing += dt;
           const meD = Math.hypot(G.me.pos.x - bp.x, G.me.pos.z - bp.z);
+          if (G.me.dodgeT > 0) b.stealing = 0;
           if (b.stealing > L.stealT + 0.15 && dBall < meD + 0.25) { b.hasBall = true; takeBall(G, b); G.me.touchCD = 0.7; FC.UI.mini(`${b.name} roubou a bola`, 1100); b.stealing = 0; }
         }
       } else b.stealing = 0;
@@ -9091,7 +9184,7 @@ FC.TeamAI = (() => {
   }
 
   return {
-    setup, clear, spawnAll, update, onTackle, rivalDist, bestMate, holder: G => (S ? holder(G) : null),
+    setup, clear, spawnAll, update, onTackle, rivalDist, bestMate, callBall, holder: G => (S ? holder(G) : null),
     get bots() { return S ? S.bots : []; }, get active() { return !!S; }, get size() { return S ? S.size : 0; },
     byId: id => S ? S.bots.find(b => b.id === id) : null,
     teamOfId: id => { const b = S && S.bots.find(x => x.id === id); return b ? b.team : undefined; }
@@ -10007,6 +10100,8 @@ FC.Tutorial = (() => {
     { t: 'Passar e lançar', key: 'O <kbd>clique direito</kbd> faz o passe (segure para mais força). Olhando para cima, vira lançamento.', pad: 'O <kbd>LT</kbd> faz o passe (segure para mais força). Olhando para cima, vira lançamento.', ball: 'feet', check: (g, me) => me.lastKick && me.lastKick.type === 'pass' && me.lastKick.t > me.time - 0.6 },
     { t: 'Chute com curva', key: 'Comece a carregar o chute e, <b>segurando</b>, aperte <kbd>Q</kbd> (chapa, curva para a esquerda) ou <kbd>E</kbd> (trivela, para a direita). Veja a mira curvar!', pad: 'Comece a carregar o <kbd>RT</kbd> e segure <kbd>LB</kbd> (chapa) ou <kbd>RB</kbd> (trivela). Veja a mira curvar!', ball: 'feet', check: (g, me) => me.lastKick && me.lastKick.type === 'shoot' && me.lastKick.curve !== 0 && me.lastKick.t > me.time - 0.6 },
     { t: 'Flick e voleio', key: 'Com a bola no pé, aperte <kbd>Q</kbd> (sem carregar chute): a bola sobe. Agora <kbd>clique</kbd> para soltar o voleio!', pad: 'Com a bola no pé, aperte <kbd>LB</kbd>: a bola sobe. Agora aperte <kbd>RT</kbd> para o voleio!', ball: 'feet', check: (g, me, b) => b.shotTag === 'volley' && b.vel.length() > 10 },
+    { t: 'Firula', key: 'Com a bola no pé, aperte <kbd>X</kbd> + direção: <kbd>W</kbd> carretilha, <kbd>A</kbd>/<kbd>D</kbd> elástico, <kbd>S</kbd> puxada. Perto de um rival vale "Olé!"', pad: 'Com a bola no pé, aperte <kbd>R3</kbd> + direção: frente carretilha, lado elástico, trás puxada.', ball: 'feet', check: (g, me, b, a) => { if (a.f0 === undefined) a.f0 = me.firulaN || 0; return (me.firulaN || 0) > a.f0; } },
+    { t: 'Defesa e fôlego', key: 'Sem a bola, segure <kbd>Z</kbd> (ou Ctrl) para a postura de defesa: você corta passes. <kbd>Espaço</kbd> nela dá um dash. Correr com <kbd>Shift</kbd> gasta o fôlego (barrinha embaixo da mira).', pad: 'Sem a bola, segure <kbd>LB</kbd> para a postura de defesa. <kbd>A</kbd> nela dá um dash. Correr gasta o fôlego.', check: (g, me, b, a, dt) => (a.gd = (a.gd || 0) + (me.guard ? dt : 0)) > 1 },
     { t: 'Carrinho', key: 'Correndo, aperte <kbd>C</kbd> para dar um carrinho. Ele toma a bola de quem estiver com ela.', pad: 'Correndo, aperte <kbd>B</kbd> para dar um carrinho. Ele toma a bola de quem estiver com ela.', check: (g, me) => me.slideT > 0 },
     { t: 'Drible e pulo', key: '<kbd>F</kbd> segurando deixa a bola mais colada; um toque em <kbd>F</kbd> faz um drible rápido. <kbd>Espaço</kbd> pula e cabeceia. Aperte <kbd>Espaço</kbd> para pular.', pad: '<kbd>X</kbd> segurando deixa a bola colada; um toque faz um drible rápido. <kbd>A</kbd> pula e cabeceia. Pule!', check: (g, me) => !me.onGround && me.vel.y > 1 },
     { t: 'Goleiro', key: 'Entrando na <b>sua área</b> sem goleiro no time, você vira goleiro: <kbd>Q</kbd>/<kbd>E</kbd> mergulham, encostar na bola agarra, clique esquerdo dá chutão e clique direito repõe com a mão. Aperte <kbd>Enter</kbd>.', pad: 'Entrando na <b>sua área</b> sem goleiro no time, você vira goleiro: <kbd>LB</kbd>/<kbd>RB</kbd> mergulham, encostar agarra, <kbd>RT</kbd> chutão, <kbd>LT</kbd> reposição. Aperte <kbd>A</kbd>.', info: true },
@@ -10476,12 +10571,13 @@ FC.Touch = (() => {
     { a: 'slide', t: 'CARRINHO', c: 'sm', k: 'slide' },
     { a: 'dribble', t: 'DRIBLE', c: 'sm', k: 'dribble' },
     { a: 'firula', t: 'FIRULA', c: 'sm', k: 'firula' },
+    { a: 'guard', t: 'DEFESA', c: 'sm', k: 'guard' },
     { a: 'jump', t: 'PULO', c: 'sm', k: 'jump' },
     { a: 'sprint', t: 'CORRER', c: 'sm tog', k: 'sprint' }
   ];
   const TOP = [
     { a: 'pause', t: '❚❚' }, { a: 'cam', t: '🎥' }, { a: 'reset', t: '⚽' },
-    { a: 'item1', t: '1' }, { a: 'item2', t: '2' }, { a: 'item3', t: '3' }
+    { a: 'item1', t: '1' }, { a: 'item2', t: '2' }, { a: 'item3', t: '3' }, { a: 'call', t: '🙋' }
   ];
   let sprintOn = false;
 
@@ -10562,7 +10658,7 @@ FC.Touch = (() => {
     a.sprint = a.sprint || sprintOn || Math.hypot(stick.x, stick.y) > 0.97;
     a.lookDX += st.lx * 0.0058 * sens; a.lookDY += st.ly * 0.0046 * sens;
     st.lx = st.ly = 0;
-    for (const k of ['shoot', 'pass', 'chapa', 'trivela', 'slide', 'dribble', 'firula', 'jump', 'pause', 'cam', 'reset', 'item1', 'item2', 'item3', 'enter']) {
+    for (const k of ['shoot', 'pass', 'chapa', 'trivela', 'slide', 'dribble', 'firula', 'guard', 'call', 'jump', 'pause', 'cam', 'reset', 'item1', 'item2', 'item3', 'enter']) {
       if (st.held[k] || st.tap[k]) a[k] = true;
     }
     st.tap = {};
@@ -10819,8 +10915,8 @@ FC.UI = (() => {
     const el = $('hint'); el.style.opacity = 1; clearTimeout(hintT); hintT = setTimeout(() => { el.style.opacity = 0; }, 15000);
     if (FC.Touch && FC.Touch.active && !pad) { $('hint').innerHTML = '<b>Celular:</b> dedo na esquerda anda · arraste na direita para olhar · segure CHUTE e solte · empurre o analógico até o fim para correr'; return; }
     $('hint').innerHTML = pad
-      ? '<b>Controle:</b> D-pad equipa item, RT usa · RT chute · LT passe · LB chapa · RB trivela · X drible · R3 firula · B carrinho · A pulo · Y câmera · Start pausa'
-      : '<b>1 / 2</b> equipa item, clique usa · <b>Mouse:</b> esq. chute · dir. passe (segure) · <b>Q</b> chapéu/chapa · <b>E</b> trivela · <b>F</b> drible (segurando o chute: cavadinha) · <b>X</b> + direção: firula · <b>C</b> carrinho (parado: bote) · <b>V</b> câmera · <b>R</b> buscar bola · <b>←→</b> girar · <b>Esc</b> pausa';
+      ? '<b>Controle:</b> D-pad equipa item, RT usa · RT chute · LT passe · LB chapa · RB trivela · X drible · R3 firula · LB segurado: defesa · B carrinho/bote · A pulo · Y câmera · Start pausa'
+      : '<b>1 / 2</b> equipa item, clique usa · <b>Mouse:</b> esq. chute · dir. passe (segure) · <b>Q</b> chapéu/chapa · <b>E</b> trivela · <b>F</b> drible (segurando o chute: cavadinha) · <b>X</b> + direção: firula · <b>C</b> carrinho (parado: bote) · <b>Z</b> defesa (+Espaço: dash) · <b>T</b> pede a bola · <b>Shift</b> corre (gasta fôlego) · <b>V</b> câmera · <b>R</b> buscar bola · <b>←→</b> girar · <b>Esc</b> pausa';
   }
   function padIndicator(on, name) { $('pad').classList.toggle('hidden', !on); if (on) $('pad').textContent = 'Controle conectado'; hint(on); }
   function board(show, rows) {
@@ -11132,6 +11228,10 @@ FC.UI = (() => {
     msg.t = 'cel'; msg.who = myKey();
     if (G.mode === 'host') FC.Net.broadcast(msg); else if (G.mode === 'client') FC.Net.toHost(msg);
   }
+  FC.Net.on('call', (a, b) => {
+    const d = b || a; if (G.mode === 'host' && b) FC.Net.broadcast(d, a);
+    if (d.team === G.team && d.who !== myKey()) { FC.UI.mini(`${d.name || 'Um amigo'} está pedindo a bola!`, 1300); const r = G.remotes.get(d.who); if (r) r.avatar.callT = 0.8; }
+  });
   FC.Net.on('cel', (a, b) => {
     const d = b || a;
     if (G.mode === 'host' && b) FC.Net.broadcast(d, a);
@@ -11324,6 +11424,7 @@ FC.UI = (() => {
     G.shake = Math.max(G.shake || 0, 0.25);
   }
   function tackled(d) {
+    if (G.me.dodgeT > 0 && G.me.hasBall) { FC.UI.mini(`Esquivou do bote de ${d.by || 'alguém'}!`, 1100); return; }
     G.me.hasBall = false; G.me.touchCD = d.soft ? 0.8 : 1.1; G.me.cancelCharge();
     if (!d.soft) { G.me.stunT = Math.max(G.me.stunT || 0, 0.6); FC.juice('hit'); }
     FC.UI.mini(d.soft ? `${d.by || 'Alguém'} roubou sua bola` : `${d.by || 'Alguém'} te deu um carrinho`, 1500); FC.Input.rumble(0.6, 200);
@@ -11548,6 +11649,35 @@ FC.UI = (() => {
     if (G.netAcc >= 1 / FC.CONST.NET_RATE) { G.netAcc = 0; netTick(); }
   }
 
+  // estamina e radar
+  let radT = 0, stamShown = null;
+  function hudExtra(dt) {
+    const me = G.me; if (!me) return;
+    const s = me.stam === undefined ? 1 : me.stam, el = document.getElementById('stam');
+    const show = s < 0.995 && !(me.isKeeper || me.gkHold);
+    if (show !== stamShown) { stamShown = show; el.classList.toggle('hide', !show); }
+    if (show) { el.firstChild.style.transform = `scaleX(${s.toFixed(3)})`; el.classList.toggle('low', !!me.tired || s < 0.25); }
+    radT -= dt; if (radT > 0) return; radT = 1 / 15;
+    const cv = document.getElementById('radar'), g = cv.getContext('2d'), W = cv.width, H = cv.height, m = G.world.map;
+    const pad = 8, sx = (W - pad * 2) / m.L, sz = (H - pad * 2) / m.W;
+    const X = x => W / 2 + x * sx, Z = z => H / 2 + z * sz;
+    g.clearRect(0, 0, W, H);
+    g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 1;
+    g.strokeRect(pad, pad, W - pad * 2, H - pad * 2); g.beginPath(); g.moveTo(W / 2, pad); g.lineTo(W / 2, H - pad); g.stroke();
+    g.beginPath(); g.arc(W / 2, H / 2, 9, 0, 7); g.stroke();
+    g.fillStyle = 'rgba(255,255,255,.5)'; [-1, 1].forEach(s2 => g.fillRect(X(s2 * m.L / 2) - (s2 > 0 ? 0 : 3), Z(-m.goalW / 2), 3, m.goalW * sz));
+    const dot = (p, col, r) => { g.fillStyle = col; g.beginPath(); g.arc(X(p.x), Z(p.z), r, 0, 7); g.fill(); };
+    const tc = t => t === G.team ? '#60a5fa' : '#fb923c';
+    FC.TeamAI.bots.forEach(b => dot(b.pos, tc(b.team), 3.2));
+    if (G.bot) dot(G.bot.pos, tc(1 - G.team), 3.2);
+    G.keepers.forEach(k => dot(k.pos, tc(k.team), 3.2));
+    G.remotes.forEach(r => dot(r.pos, tc(r.team), 3.2));
+    // você: seta na direção que olha
+    g.save(); g.translate(X(me.pos.x), Z(me.pos.z)); g.rotate(-me.yaw + Math.PI);
+    g.fillStyle = '#facc15'; g.beginPath(); g.moveTo(0, 6); g.lineTo(4, -4); g.lineTo(-4, -4); g.closePath(); g.fill(); g.restore();
+    dot(G.ball.pos, '#ffffff', 2.6);
+  }
+
   FC._step = dt => playFrame(dt); // usado nos testes automáticos
   // companheiros de time (para o passe inteligente)
   FC.getMates = () => {
@@ -11603,6 +11733,17 @@ FC.UI = (() => {
       G.me.blockCatch = G.ballHeldBy && G.ballHeldBy !== 'me';
       if (G.me.isKeeper && !was) FC.UI.mini('Você é o goleiro! Q / E mergulham · encoste na bola para agarrar', 2400);
       FC.UI.keeper(G.me.isKeeper, G.me.gkHold, G.me.gkHoldT); FC.Touch.keeper(!!(G.me.isKeeper || G.me.gkHold));
+    }
+    // pedir a bola (T): bot do time toca; online avisa os companheiros
+    if (inp.pressed.call && !G.me.hasBall) {
+      if (G.me.callCD > G.time) { }
+      else {
+        G.me.callCD = G.time + 1.5;
+        const ok = FC.TeamAI.active && FC.TeamAI.callBall(G);
+        if (!ok) FC.UI.mini('Você pediu a bola!', 900);
+        if (G.mode !== 'solo') { const m = { t: 'call', who: myKey(), name: FC.UI.profile.name, team: G.team }; if (G.mode === 'host') FC.Net.broadcast(m); else FC.Net.toHost(m); }
+        G.me.avatar.callT = 0.8;
+      }
     }
     G.me.update(dt, inp, G.ball, G.world);
     if (G.me.gkHold) { // segurando a bola não sai da área
@@ -11663,6 +11804,7 @@ FC.UI = (() => {
     }
     // HUD
     FC.UI.power(G.me.chargeType, G.me.charge, G.me.chargeType ? G.me.curveMode : 0);
+    hudExtra(dt);
     const pe = document.getElementById('possess'); if (pe.classList.contains('hidden') === !!G.me.hasBall) pe.classList.toggle('hidden', !G.me.hasBall);
     if (inp.score) {
       const rows = [{ name: FC.UI.profile.name, number: FC.UI.profile.number, team: G.team }];
