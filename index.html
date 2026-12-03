@@ -64,6 +64,7 @@ kbd{font:600 12px Barlow,system-ui,sans-serif;background:rgba(255,255,255,.1);bo
 
 /* ---------- HUD ---------- */
 #hud{position:fixed;inset:0;pointer-events:none}
+#vig{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 52%,rgba(0,0,0,0) 58%,rgba(0,0,0,.28) 100%)}
 #score{position:absolute;top:14px;left:50%;transform:translateX(-50%);display:flex;align-items:stretch;border-radius:12px;overflow:hidden;font-family:var(--cond);font-weight:800;font-size:22px;box-shadow:0 6px 24px rgba(0,0,0,.35)}
 #score div{padding:6px 14px;background:rgba(8,12,22,.78)}
 #score .t0{background:var(--blue)}#score .t1{background:var(--org)}
@@ -209,6 +210,7 @@ select{background:#141a2a;color:var(--ink);border:1px solid var(--line);border-r
 </head>
 <body>
 <canvas id="game"></canvas>
+<div id="vig"></div>
 
 <!-- ABERTURA -->
 <div id="intro" class="hidden">
@@ -410,25 +412,25 @@ FC.SURFACES = {
 FC.MAPS = {
   arena: {
     id: 'arena', title: 'Arena Profissional', sub: 'Noite · refletores · torcida',
-    surface: 'grass', L: 56, W: 36, goalW: 7.32, goalH: 2.44, goalD: 2.2,
+    surface: 'grass', L: 62, W: 40, goalW: 7.32, goalH: 2.44, goalD: 2.2,
     boardH: 1.0, boardMargin: 4, wallBounce: 0.55,
     swatch: 'linear-gradient(160deg,#0b1430 0%,#1b2d63 45%,#2f7a3a 46%,#1f5a2a 100%)'
   },
   street: {
     id: 'street', title: 'Quadra Urbana', sub: 'Pôr do sol · muros grafitados',
-    surface: 'concrete', L: 32, W: 20, goalW: 5.2, goalH: 2.4, goalD: 1.5,
+    surface: 'concrete', L: 37, W: 23, goalW: 5.2, goalH: 2.4, goalD: 1.5,
     boardH: 3.2, boardMargin: 1.6, wallBounce: 0.72,
     swatch: 'linear-gradient(160deg,#ff9a4a 0%,#c4466f 45%,#6d6a72 46%,#4a474f 100%)'
   },
   beach: {
     id: 'beach', title: 'Futebol na Praia', sub: 'Dia de sol · mar · ondas',
-    surface: 'sand', L: 38, W: 24, goalW: 6.6, goalH: 2.4, goalD: 1.8,
+    surface: 'sand', L: 44, W: 28, goalW: 6.6, goalH: 2.4, goalD: 1.8,
     boardH: 0.6, boardMargin: 3, wallBounce: 0.35,
     swatch: 'linear-gradient(160deg,#7fd3ff 0%,#35a6d8 45%,#e9d39a 46%,#d8bb78 100%)'
   },
   snow: {
     id: 'snow', title: 'Treino na Montanha', sub: 'Geada · neve caindo · calma',
-    surface: 'frost', L: 48, W: 30, goalW: 6.8, goalH: 2.4, goalD: 1.8,
+    surface: 'frost', L: 55, W: 34, goalW: 6.8, goalH: 2.4, goalD: 1.8,
     boardH: 0.9, boardMargin: 3.5, wallBounce: 0.5,
     swatch: 'linear-gradient(160deg,#cfdbe8 0%,#93a9c2 45%,#6f8f6a 46%,#a9bba8 100%)'
   }
@@ -1176,6 +1178,8 @@ FC.Maps = (() => {
     // piso jogável
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(FL, FW), new THREE.MeshStandardMaterial({ map: FC.Tex.floor(map), roughness: map.surface === 'concrete' ? 0.75 : 0.95 }));
     floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; grp.add(floor);
+    // relevo leve (grama/areia/concreto) usando a própria textura como bump
+    floor.material.bumpMap = floor.material.map; floor.material.bumpScale = map.surface === 'sand' ? 0.035 : map.surface === 'concrete' ? 0.02 : 0.025;
     const outerKind = { arena: 'grass', street: 'asphalt', beach: 'sand', snow: 'snow' }[mapId];
     const ot = FC.Tex.outer(outerKind); ot.repeat.set(60, 60);
     const outer = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), new THREE.MeshStandardMaterial({ map: ot, roughness: 1 }));
@@ -1395,6 +1399,8 @@ FC.Maps = (() => {
     });
 
     scene.add(grp);
+    // luz ambiente mais natural: um pouco menos de luz "chapada" (o céu entra como reflexo/ambiente)
+    grp.traverse(o => { if (o.isHemisphereLight) o.intensity *= 0.72; });
     return {
       map, group: grp, surface: FC.SURFACES[map.surface], sun,
       shakeNet(side) { netShake[side > 0 ? 1 : 0] = 0.8; },
@@ -1422,6 +1428,9 @@ FC.Avatar = (() => {
   // cores informadas em sRGB (hex) -> espaço linear, para a pele e o uniforme saírem com a cor certa
   const mat = (c, o) => new THREE.MeshStandardMaterial(Object.assign({ color: new THREE.Color(c).convertSRGBToLinear(), roughness: 0.75 }, o || {}));
 
+  const ACT_DUR = { shoot: 0.34, pass: 0.3, flick: 0.32, volley: 0.42, header: 0.32, dribble: 0.26, land: 0.24, throw: 0.5, stumble: 0.7 };
+  const ACT_IDS = Object.keys(ACT_DUR);
+  const LEG_ACT = { shoot: 1, pass: 1, flick: 1, volley: 1 };
   class Avatar {
     constructor(profile, opts = {}) {
       this.opts = opts;
@@ -1825,8 +1834,17 @@ FC.Avatar = (() => {
       ring.rotation.x = -Math.PI / 2; ring.position.y = 0.02; this.root.add(ring); this.ring = ring;
     }
 
-    /* Dispara a animação de chute (perna direita), lado = curva */
-    kick(power) { this.kickT = 0.0001; this.kickPower = power; }
+    /* Ações animadas: cada uma tem a sua pose (chute, passe, flick, voleio, cabeceio, drible,
+       aterrissagem, reposição do goleiro, tropeço). kick() continua existindo como atalho. */
+    kick(power) { this.play('shoot', power); }
+    play(name, power, side) {
+      const d = ACT_DUR[name]; if (!d) return;
+      this.act = { n: name, t: 0, d, p: power === undefined ? 0.5 : power, s: side || 1 };
+      this.playCount = (this.playCount || 0) + 1; this.lastPlay = [ACT_IDS.indexOf(name), Math.round(this.act.p * 100) / 100, this.act.s];
+      if (LEG_ACT[name]) { this.kickT = 0.0001; this.kickPower = this.act.p; }
+    }
+    actState() { const a = this.act; return a ? [ACT_IDS.indexOf(a.n), Math.round(a.t * 100) / 100, Math.round(a.p * 100) / 100, a.s] : [-1, 0, 0, 1]; }
+    setActState(x) { if (!x || x[0] < 0) { this.act = null; this.kickT = 0; return; } const n = ACT_IDS[x[0]]; this.act = { n, t: x[1], d: ACT_DUR[n], p: x[2], s: x[3] }; this.kickT = LEG_ACT[n] ? Math.max(0.0001, x[1]) : 0; }
 
     /* a: { speed, charge(0..1), slide(bool), air(bool), dribble(bool), pitch } */
     animate(dt, a) {
@@ -1845,19 +1863,74 @@ FC.Avatar = (() => {
       let lK = -Math.max(0, Math.sin(ph + 1.4)) * amp * 1.4, rK = -Math.max(0, Math.sin(ph + 1.4 + Math.PI)) * amp * 1.4;
 
       // carregando chute: perna direita vai para trás com joelho dobrado
-      if (this.charge > 0.01 && this.kickT === 0) {
+      if (this.charge > 0.01 && !(this.act && LEG_ACT[this.act.n])) {
         rT = FC.util.lerp(rT, -0.45 - this.charge * 0.55, Math.min(1, this.charge * 3));
         rK = FC.util.lerp(rK, -0.9 - this.charge * 0.6, Math.min(1, this.charge * 3));
         lT = FC.util.lerp(lT, 0.15, 0.6);
       }
-      // chute: swing rápido + acompanhamento
-      if (this.kickT > 0) {
-        this.kickT += dt / 0.32;
-        const k = this.kickT;
-        if (k < 0.35) { const u = k / 0.35; rT = FC.util.lerp(-0.9, 1.25 + this.kickPower * 0.35, u * u); rK = FC.util.lerp(-1.4, -0.05, u); }
-        else { const u = (k - 0.35) / 0.65; rT = FC.util.lerp(1.25 + this.kickPower * 0.35, 0, u); rK = FC.util.lerp(-0.05, -0.2, u) * (1 - u); }
-        lT = 0.1; lK = -0.15;
-        if (this.kickT >= 1) this.kickT = 0;
+      // ---- ação em andamento: sobrepõe a pose base ----
+      const X = { bx: 0, bz: 0, by: 0, ty: 0, tx: 0, hx: 0, rZ: null, rA: null, arms: null };
+      const act = this.act;
+      if (act) {
+        act.t += dt / act.d;
+        const u = Math.min(1, act.t), p = act.p, sd = act.s, ease = v => v * v * (3 - 2 * v), bell = v => Math.sin(Math.PI * Math.min(1, Math.max(0, v)));
+        const lerp = FC.util.lerp;
+        switch (act.n) {
+          case 'shoot': { // peito do pé: tomada de impulso, swing explosivo, acompanhamento alto
+            if (u < 0.32) { const v = u / 0.32; rT = lerp(-0.95, 1.3 + p * 0.45, v * v); rK = lerp(-1.45, -0.04, v); }
+            else { const v = (u - 0.32) / 0.68; rT = lerp(1.3 + p * 0.45, 0.05, ease(v)); rK = lerp(-0.04, -0.25, v) * (1 - v); }
+            lT = 0.12; lK = -0.22 - 0.15 * bell(u);
+            X.bx = -0.16 * p * bell(u * 1.2); X.ty = 0.35 * (1 - u) - 0.25 * bell(u); X.by = 0.07 * p * bell((u - 0.3) * 2);
+            X.arms = [[-0.2, -0.95 - 0.3 * p, 0.4], [-0.75 * bell(u), 0.5, 0.5]];
+            break; }
+          case 'pass': { // parte de dentro do pé: perna gira para dentro, movimento curto e preciso
+            if (u < 0.4) { const v = u / 0.4; rT = lerp(-0.45, 0.55 + p * 0.3, ease(v)); rK = lerp(-0.6, -0.12, v); }
+            else { const v = (u - 0.4) / 0.6; rT = lerp(0.55 + p * 0.3, 0.05, ease(v)); rK = -0.12 * (1 - v); }
+            X.rZ = -0.42 * bell(u); X.rA = 0.5 * bell(u); lT = 0.05; lK = -0.25;
+            X.ty = -0.25 * bell(u); X.arms = [[0.1, -0.55, 0.45], [-0.15, 0.4, 0.45]];
+            break; }
+          case 'flick': { // calcanhar/peito do pé levanta a bola: joelho dobra e o pé sobe
+            rT = lerp(0.1, 0.45, bell(u)); rK = -0.2 - 1.3 * bell(u); X.rA = -0.7 * bell(u);
+            lK = -0.3; X.by = 0.04 * bell(u); X.bx = -0.06 * bell(u);
+            X.arms = [[0.2, -0.6, 0.5], [0.2, 0.6, 0.5]];
+            break; }
+          case 'volley': { // voleio: corpo deita para trás, perna de apoio dobrada, chute alto
+            if (u < 0.35) { const v = u / 0.35; rT = lerp(-0.6, 1.75, v * v); rK = lerp(-1.3, -0.05, v); }
+            else { const v = (u - 0.35) / 0.65; rT = lerp(1.75, 0.3, ease(v)); rK = -0.05 - 0.3 * v; }
+            lT = 0.75 * bell(u * 0.9); lK = -1.2 * bell(u * 0.9);
+            X.bx = -0.42 * bell(u); X.bz = -0.12 * sd * bell(u); X.ty = 0.3 * (1 - u);
+            X.arms = [[-0.4, -1.25, 0.3], [-0.4, 1.25, 0.3]];
+            break; }
+          case 'header': { // cabeceio: arma o pescoço para trás e bate com a testa
+            const v = u < 0.35 ? -u / 0.35 : (u < 0.6 ? lerp(-1, 1, (u - 0.35) / 0.25) : 1 - (u - 0.6) / 0.4);
+            X.tx = v * 0.35; X.hx = v * 0.35; X.bx = v * 0.1;
+            X.arms = [[0.7, -0.5, 0.9], [0.7, 0.5, 0.9]];
+            break; }
+          case 'dribble': { // drible rápido: troca de pé e inclina o corpo para o lado
+            X.bz = -0.28 * sd * bell(u); X.ty = 0.25 * sd * bell(u);
+            if (sd > 0) { rT = 0.35 * bell(u); rK = -0.6 * bell(u); X.rZ = -0.3 * bell(u); } else { lT = 0.35 * bell(u); lK = -0.6 * bell(u); }
+            X.arms = [[0, -0.7 - 0.3 * (sd > 0 ? 1 : 0), 0.6], [0, 0.7 + 0.3 * (sd < 0 ? 1 : 0), 0.6]];
+            break; }
+          case 'land': { // aterrissagem: amortece nos joelhos
+            const b = bell(u) * (0.5 + p * 0.5);
+            lK = Math.min(lK, -0.7 * b); rK = Math.min(rK, -0.7 * b); lT = Math.max(lT, 0.35 * b); rT = Math.max(rT, 0.35 * b);
+            X.by = -0.12 * b; X.bx = 0.12 * b; X.arms = [[0.2, -0.45 * b - 0.15, 0.5], [0.2, 0.45 * b + 0.15, 0.5]];
+            break; }
+          case 'throw': { // reposição com a mão: braço vai por cima da cabeça e lança
+            const v = u < 0.45 ? u / 0.45 : 1;
+            const swing = u < 0.45 ? lerp(0.9, 3.0, ease(v)) : lerp(3.0, -0.6, ease((u - 0.45) / 0.55));
+            X.arms = [[0.4, -0.4, 0.4], [swing, 0.25, 0.3]];
+            X.bx = u < 0.45 ? -0.15 * v : lerp(-0.15, 0.25, (u - 0.45) / 0.55); X.ty = 0.3 * (1 - u);
+            lT = 0.35 * bell(u); lK = -0.2;
+            break; }
+          case 'stumble': { // tropeço: perde o equilíbrio e balança os braços
+            const w = Math.sin(u * 18) * (1 - u);
+            X.bz = 0.3 * w; X.bx = 0.25 * bell(u); X.by = -0.1 * bell(u);
+            lK = -0.6 * bell(u); rT = 0.4 * bell(u);
+            X.arms = [[1.2 * w + 0.4, -1.0, 0.3], [-1.2 * w + 0.4, 1.0, 0.3]];
+            break; }
+        }
+        if (act.t >= 1) { this.act = null; this.kickT = 0; } else if (LEG_ACT[act.n]) this.kickT = Math.max(0.0001, act.t);
       }
       // pulo
       lT = FC.util.lerp(lT, 0.5, this.airBlend); lK = FC.util.lerp(lK, -0.9, this.airBlend);
@@ -1888,15 +1961,24 @@ FC.Avatar = (() => {
       this.arms[1].el.rotation.x = damp('e1', 0.35 + runAmt * 1.0 + Math.max(0, Math.sin(ph)) * 0.3 * runAmt);
       this.arms[0].sh.rotation.z = damp('a0z', -0.14 - this.charge * 0.55 - sb * 0.6 - this.airBlend * 0.5);
       this.arms[1].sh.rotation.z = damp('a1z', 0.14 + this.charge * 0.55 + sb * 0.6 + this.airBlend * 0.5);
+      if (X.arms) { // pose dos braços da ação (x, z do ombro e cotovelo)
+        const kA = Math.min(1, dt * 22);
+        this.arms[0].sh.rotation.x = damp('a0x', X.arms[0][0], kA); this.arms[0].sh.rotation.z = damp('a0z', X.arms[0][1], kA); this.arms[0].el.rotation.x = damp('e0', X.arms[0][2], kA);
+        this.arms[1].sh.rotation.x = damp('a1x', X.arms[1][0], kA); this.arms[1].sh.rotation.z = damp('a1z', X.arms[1][1], kA); this.arms[1].el.rotation.x = damp('e1', X.arms[1][2], kA);
+      }
+      if (X.rZ !== null) R.thigh.rotation.z = damp('rZ', X.rZ, kFast);
+      if (X.rA !== null) R.ankle.rotation.x = damp('rA', X.rA, kFast);
 
       // quadril gira com a passada e o tronco compensa; inclina na curva e na corrida
       const bob = sp > 0.3 ? Math.abs(Math.sin(ph)) * 0.045 * runAmt : 0.006 * breath;
-      this.body.position.y = damp('by', bob - sb * 0.45, 0.5);
-      this.body.rotation.x = damp('bx', -runAmt * 0.16 + sb * 0.95 + this.charge * 0.08);
-      this.body.rotation.z = damp('bz', -turn * 0.06 * (0.3 + runAmt));
+      const kB = act ? Math.min(1, dt * 20) : kSoft;
+      this.body.position.y = damp('by', bob - sb * 0.45 + X.by, 0.5);
+      this.body.rotation.x = damp('bx', -runAmt * 0.16 + sb * 0.95 + this.charge * 0.08 + X.bx, kB);
+      this.body.rotation.z = damp('bz', -turn * 0.06 * (0.3 + runAmt) + X.bz, kB);
       this.hips.rotation.y = damp('hy', Math.sin(ph) * 0.18 * runAmt);
-      this.torso.rotation.y = damp('ty', -Math.sin(ph) * 0.14 * runAmt - this.charge * 0.3 + (kick && this.kickT < 0.5 ? 0.3 : 0), kick ? kFast : kSoft);
-      this.torso.rotation.x = damp('tx', 0.02 * breath * idle);
+      this.torso.rotation.y = damp('ty', -Math.sin(ph) * 0.14 * runAmt - this.charge * 0.3 + X.ty, kick ? kFast : kB);
+      this.torso.rotation.x = damp('tx', 0.02 * breath * idle + 0.05 * runAmt + X.tx, kB);
+      this.headNod = X.hx;
 
       // ---- poses de goleiro ----
       if (a.gk || a.hold || a.dive) {
@@ -1924,11 +2006,11 @@ FC.Avatar = (() => {
         }
       }
       if (this.celeb) this.applyCeleb(dt);
-      if (!this.fp) this.head.rotation.x = FC.util.clamp(-(a.pitch || 0) * 0.6, -0.5, 0.5);
+      if (!this.fp) this.head.rotation.x = FC.util.clamp(-(a.pitch || 0) * 0.6 + (this.headNod || 0), -0.6, 0.6);
     }
   }
 
-  return { Avatar };
+  return { Avatar, ACT_IDS };
 })();
 
 </script>
@@ -2307,6 +2389,7 @@ FC.Input = (() => {
 FC.Player = (() => {
   const V3 = THREE.Vector3, C = FC.CONST, { clamp, lerp } = FC.util;
   const UP = new V3(0, 1, 0);
+  const ACT_NAMES = FC.Avatar.ACT_IDS;
 
   class LocalPlayer {
     constructor(scene, profile) {
@@ -2391,7 +2474,14 @@ FC.Player = (() => {
         if (Math.random() < dt * 12) FC.Audio.jet();
       }
       this.pos.addScaledVector(this.vel, dt);
-      if (this.pos.y <= 0) { this.pos.y = 0; this.vel.y = 0; this.onGround = true; }
+      if (this.pos.y <= 0) {
+        // aterrissagem: amortece nos joelhos (se não estiver no meio de outra ação)
+        if (!this.onGround && this.vel.y < -3.2 && !this.avatar.act && !(this.diveT > 0)) this.avatar.play('land', Math.min(1, -this.vel.y / 9));
+        this.pos.y = 0; this.vel.y = 0; this.onGround = true;
+      }
+      // levou carrinho / pancada: tropeça
+      if (this.stunT > 0 && !(this.prevStun > 0)) this.avatar.play('stumble', 0.8);
+      this.prevStun = this.stunT;
 
       // limites do piso e traves
       const m = map.boardMargin, lx = map.L / 2 + m - C.PLAYER_R, lz = map.W / 2 + m - C.PLAYER_R;
@@ -2420,7 +2510,7 @@ FC.Player = (() => {
       // avatar
       this.avatar.root.position.copy(this.pos);
       this.avatar.root.rotation.y = this.yaw;
-      this.avatar.animate(dt, { speed: Math.hypot(this.vel.x, this.vel.z), charge: this.chargeType ? this.charge : 0, slide: this.slideT > 0 || this.stunT > 0, air: !this.onGround && !(this.diveT > 0), pitch: this.pitch, turn: this.turnRate,
+      this.avatar.animate(dt, { speed: Math.hypot(this.vel.x, this.vel.z), charge: this.chargeType ? this.charge : 0, slide: this.slideT > 0, air: !this.onGround && !(this.diveT > 0), pitch: this.pitch, turn: this.turnRate,
         gk: !!this.isKeeper, hold: !!this.gkHold, dive: this.diveT > 0 ? this.diveDir : 0 });
       this.avatar.setFx(this.fxBits(), dt);
       this.avatar.setKeeper(!!this.isKeeper);
@@ -2463,7 +2553,7 @@ FC.Player = (() => {
         if (!held) {
           this.pendingKick = { type: this.chargeType, power: Math.max(0.08, this.charge), curve: this.curveMode, t: 0.085 };
           FC.ShotFx && FC.ShotFx.hideAim();
-          this.avatar.kick(this.pendingKick.power);
+          this.avatar.play(this.gkHold ? (this.pendingKick.type === 'shoot' ? 'shoot' : 'throw') : this.pendingKick.type === 'pass' ? 'pass' : 'shoot', this.pendingKick.power);
           this.kickCount++; this.lastKickPower = this.pendingKick.power;
           this.cancelCharge();
         }
@@ -2471,6 +2561,13 @@ FC.Player = (() => {
       if (this.pendingKick) {
         this.pendingKick.t -= dt;
         if (this.pendingKick.t <= 0) { this.contactKick(this.pendingKick, ball, f, r); this.pendingKick = null; }
+      }
+      if (this.retryKick) { // chute guardado: sai assim que a bola chega no pé
+        const rk = this.retryKick; rk.t -= dt;
+        const fx = this.pos.x + f.x * 0.42 + r.x * 0.12, fz = this.pos.z + f.z * 0.42 + r.z * 0.12;
+        const dd = Math.hypot(ball.pos.x - fx, ball.pos.z - fz), hh = ball.pos.y - this.pos.y;
+        if (dd <= 0.95 + C.BALL_R + (rk.type === 'shoot' ? 0.15 : 0) && hh < 1.15 && hh > -0.3) { this.retryKick = null; this.avatar.play(rk.type === 'pass' ? 'pass' : 'shoot', rk.power); this.contactKick(rk, ball, f, r); }
+        else if (rk.t <= 0) this.retryKick = null;
       }
 
       if ((this.isKeeper || this.gkHold) && this.keeperStep(dt, inp, ball, f, r)) return;
@@ -2501,7 +2598,7 @@ FC.Player = (() => {
         const sp = 7 + ball.vel.length() * 0.3 + (this.onGround ? 0 : 3);
         const el = clamp(this.pitch + 0.15, -0.5, 0.7);
         const v = new V3().copy(f).multiplyScalar(Math.cos(el) * sp); v.y = Math.sin(el) * sp;
-        this.applyHit(ball, v, new V3(), 0.45); this.headCD = 0.35;
+        this.applyHit(ball, v, new V3(), 0.45); this.headCD = 0.35; this.avatar.play('header', 0.6);
         return;
       }
       // ---- bola colada no pé (posse) ----
@@ -2532,7 +2629,7 @@ FC.Player = (() => {
         if (inp.pressed.dribble) {
           const side = inp.moveX >= 0 ? 1 : -1;
           const v = f.clone().multiplyScalar(hs * 0.7).addScaledVector(r, side * 4.4); v.y = 0.5;
-          this.vel.addScaledVector(r, side * 3.4);
+          this.vel.addScaledVector(r, side * 3.4); this.avatar.play('dribble', 0.5, side);
           this.hasBall = false; this.touchCD = 0.22;
           this.applyHit(ball, v, new V3(), 0.12, true);
           return;
@@ -2573,7 +2670,7 @@ FC.Player = (() => {
       this.hasBall = false; this.touchCD = 1.0; this.chapeuT = 2.6; this.flickT = 2.4;
       this.applyHit(ball, v, new V3(), 0.12, true);
       this.flickTouch = ball.lastTouch;
-      this.avatar.kick(0.12);
+      this.avatar.play('flick', 0.4);
       FC.UI.mini('Bola no ar! Pule (Espaço) e segure o chute para o voleio · Q de novo = mais um toque', 1800);
     }
     trackFlick(dt, inp, ball, f) {
@@ -2647,7 +2744,7 @@ FC.Player = (() => {
         let v;
         if (k.type === 'shoot') { const el = clamp(this.pitch + 0.45, 0.25, 0.95), sp = 16 + p * 16; v = f.clone().multiplyScalar(Math.cos(el) * sp); v.y = Math.sin(el) * sp; }
         else { const el = clamp(this.pitch * 0.6 + 0.12, 0.03, 0.55), sp = 7 + p * 13; v = f.clone().multiplyScalar(Math.cos(el) * sp); v.y = Math.sin(el) * sp; }
-        this.avatar.kick(p);
+        this.avatar.play(k.type === 'shoot' ? 'shoot' : 'throw', p);
         this.gkRelease(ball, v);
         return;
       }
@@ -2669,14 +2766,17 @@ FC.Player = (() => {
         const v = f.clone().multiplyScalar(Math.cos(el) * speed); v.y = Math.sin(el) * speed;
         v.x += this.vel.x * 0.2; v.z += this.vel.z * 0.2;
         const spin = new V3(0, k.curve * (14 + p * 22), 0).addScaledVector(new V3().crossVectors(new V3(0, 1, 0), f), 10);
-        this.avatar.kick(1);
+        this.avatar.play('volley', 1, k.curve < 0 ? -1 : 1);
         FC.UI.toast(this.chapeuT > 0 ? 'FLICK + VOLEIO!' : 'VOLEIO!', `${Math.round(speed * 3.6)} km/h`, 1300);
         this.chapeuT = 0;
         this.applyHit(ball, v, spin, 1, false, 'shoot', 'volley');
         return;
       }
       const reach = 0.95 + C.BALL_R + (k.type === 'shoot' ? 0.15 : 0);
-      if (d > reach || h > 1.15 || h < -0.3) { FC.Audio.touch(); return; } // furou
+      if (d > reach || h > 1.15 || h < -0.3) { // ainda não alcançou: segura o chute por um instante (buffer)
+        if (!k.retry && d < reach + 1.6) { this.retryKick = Object.assign({}, k, { retry: true, t: 0.22 }); this.touchCD = 0; }
+        return;
+      }
       if (rel.dot(f) < -0.35 && d > 0.45) return;
       // ROUBO NO CHUTE: se alguém estava com a bola, ele perde. Toque fraco = a bola fica com você.
       const stole = this.onSteal ? this.onSteal(ball) : false;
@@ -2760,7 +2860,8 @@ FC.Player = (() => {
         p: [r2(this.pos.x), r2(this.pos.y), r2(this.pos.z)], y: r2(this.yaw), pt: r2(this.pitch),
         v: [r2(this.vel.x), r2(this.vel.z)], ch: this.chargeType ? r2(this.charge) : 0,
         sl: this.slideT > 0 ? 1 : 0, a: this.onGround ? 0 : 1, k: this.kickCount, kp: r2(this.lastKickPower), fx: this.fxBits(), hb: this.hasBall ? 1 : 0,
-        gk: this.isKeeper ? 1 : 0, gh: this.gkHold ? 1 : 0, dv: this.diveT > 0 ? this.diveDir : 0
+        gk: this.isKeeper ? 1 : 0, gh: this.gkHold ? 1 : 0, dv: this.diveT > 0 ? this.diveDir : 0,
+        ac: this.avatar.playCount || 0, an: this.avatar.lastPlay || null
       };
     }
   }
@@ -2778,7 +2879,10 @@ FC.Player = (() => {
       if (!s) return;
       if (!this.state) { this.pos.set(s.p[0], s.p[1], s.p[2]); this.yaw = s.y; }
       this.target.set(s.p[0], s.p[1], s.p[2]); this.tYaw = s.y;
-      if (this.state && s.k !== this.k) this.avatar.kick(s.kp || 0.5);
+      if (s.ac !== undefined) { // versão nova: a ação exata (passe, voleio, cabeceio...)
+        if (this.state && s.ac !== this.ac && s.an) this.avatar.play(ACT_NAMES[s.an[0]] || 'shoot', s.an[1], s.an[2]);
+        this.ac = s.ac;
+      } else if (this.state && s.k !== this.k) this.avatar.kick(s.kp || 0.5);
       this.k = s.k; this.state = s;
     }
     update(dt, ball) {
@@ -2791,7 +2895,7 @@ FC.Player = (() => {
       const dy = FC.util.angDiff(this.yaw, this.tYaw) * k; this.yaw += dy;
       this.turnRate = lerp(this.turnRate || 0, dt > 0 ? dy / dt : 0, Math.min(1, dt * 8));
       this.avatar.root.position.copy(this.pos); this.avatar.root.rotation.y = this.yaw;
-      this.avatar.animate(dt, { speed: Math.hypot(s.v[0], s.v[1]), charge: s.ch, slide: !!s.sl || !!(s.fx & 2), air: !!s.a && !s.dv, pitch: s.pt, turn: this.turnRate, gk: !!s.gk, hold: !!s.gh, dive: s.dv || 0 });
+      this.avatar.animate(dt, { speed: Math.hypot(s.v[0], s.v[1]), charge: s.ch, slide: !!s.sl || (s.ac === undefined && !!(s.fx & 2)), air: !!s.a && !s.dv, pitch: s.pt, turn: this.turnRate, gk: !!s.gk, hold: !!s.gh, dive: s.dv || 0 });
       this.avatar.setFx(s.fx || 0, dt);
       this.avatar.setKeeper(!!s.gk);
       if (this.avatar.tag) this.avatar.tag.visible = true;
@@ -2967,7 +3071,8 @@ FC.Caos = (() => {
     clearWorld(); map = m;
     if (!enabled) return;
     const L = m.L, W = m.W;
-    const spots = [[-L * 0.22, -W * 0.26], [-L * 0.22, W * 0.26], [L * 0.22, -W * 0.26], [L * 0.22, W * 0.26], [0, -W * 0.36], [0, W * 0.36], [-L * 0.36, 0], [L * 0.36, 0]];
+    // 4 caixas (antes 8): uma em cada meio-campo e duas na linha do meio
+    const spots = [[-L * 0.24, W * 0.26], [L * 0.24, -W * 0.26], [0, -W * 0.36], [0, W * 0.36]];
     boxes = spots.map(([x, z], i) => {
       const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.62, 0.62), new THREE.MeshStandardMaterial({ map: getBoxTex(), emissive: '#ff9f1a', emissiveIntensity: 0.25, roughness: 0.4 }));
       mesh.castShadow = true; mesh.position.set(x, 1, z); scene.add(mesh);
@@ -2975,7 +3080,7 @@ FC.Caos = (() => {
     });
     if (FC.Net.mode === 'solo' && !G.vsBot) spawnDummies();
   }
-  function hideBox(i) { const b = boxes[i]; if (b && b.active) { b.active = false; b.t = 9; b.mesh.visible = false; } }
+  function hideBox(i) { const b = boxes[i]; if (b && b.active) { b.active = false; b.t = 14; b.mesh.visible = false; } }
 
   /* ---------------- bonecos de treino (só no solo) ---------------- */
   function spawnDummies() {
@@ -3510,7 +3615,7 @@ FC.Bots = (() => {
     // chapéu: joga a bola por cima do jogador e corre atrás
     flick(G, dir) {
       const ball = G.ball, v = dir.clone().multiplyScalar(4.2); v.y = 6.6;
-      this.hasBall = false; this.cd = 0.55; this.av.kick(0.3);
+      this.hasBall = false; this.cd = 0.55; this.av.play('flick', 0.4);
       ball.hit(v, new V3().crossVectors(new V3(0, 1, 0), dir).multiplyScalar(-12), 'bot'); FC.Audio.touch();
       FC.UI.mini(`${this.name} deu um chapéu!`, 1300);
     }
@@ -3729,7 +3834,7 @@ FC.Keepers = (() => {
         FC.UI.mini(this.team === G.team ? `${this.name} lançou para você` : `${this.name} repôs para o adversário`, 1300);
       }
       if (!v) { v = new V3(-this.side * 20, 11, rand(-4, 4)); }
-      this.av.kick(0.7); FC.Audio.kick(0.5);
+      this.av.play(mateObj ? 'throw' : 'shoot', 0.7); FC.Audio.kick(0.5);
       this.release(G, v);
     }
   }
@@ -3770,7 +3875,7 @@ FC.Replay = (() => {
     const f = { t: time, b: [m.position.x, m.position.y, m.position.z, q.x, q.y, q.z, q.w], a: {} };
     for (const [key, av] of actors(g)) {
       const r = av.root, A = av.lastA || {};
-      f.a[key] = [r.position.x, r.position.y, r.position.z, r.rotation.y, A.speed || 0, A.charge || 0, A.slide ? 1 : 0, A.air ? 1 : 0, av.kickT || 0, av.kickPower || 0];
+      f.a[key] = [r.position.x, r.position.y, r.position.z, r.rotation.y, A.speed || 0, A.charge || 0, A.slide ? 1 : 0, A.air ? 1 : 0, av.kickT || 0, av.kickPower || 0, av.actState ? av.actState() : null, A.gk ? 1 : 0, A.hold ? 1 : 0, A.dive || 0];
     }
     frames.push(f);
     while (frames.length && frames[0].t < time - KEEP) frames.shift();
@@ -3810,9 +3915,9 @@ FC.Replay = (() => {
       const x = a.a[key], y = b.a[key] || x; if (!x) continue;
       av.root.position.set(L(x[0], y[0]), L(x[1], y[1]), L(x[2], y[2]));
       av.root.rotation.y = x[3] + FC.util.angDiff(x[3], y[3]) * u;
-      av.kickT = x[8]; av.kickPower = x[9];
-      av.animate(dt * SPEED, { speed: L(x[4], y[4]), charge: x[5], slide: !!x[6], air: !!x[7] });
-      av.kickT = x[8];
+      if (x[10] && av.setActState) av.setActState(x[10]); else { av.kickT = x[8]; av.kickPower = x[9]; }
+      av.animate(dt * SPEED, { speed: L(x[4], y[4]), charge: x[5], slide: !!x[6], air: !!x[7], gk: !!x[11], hold: !!x[12], dive: x[13] || 0 });
+      if (x[10] && av.setActState) av.setActState(x[10]); else av.kickT = x[8];
     }
     // câmera de transmissão: ao lado do lance, seguindo a bola
     const bp = m.position, want = new V3(bp.x - side * 6.5, Math.max(2.2, bp.y + 2.4), bp.z + 6.5);
@@ -4602,6 +4707,7 @@ FC.UI = (() => {
       scene.traverse(o => { if (o.material && !Array.isArray(o.material)) o.material.needsUpdate = true; });
     }
     if (typeof resize === 'function') resize();
+    if (typeof buildEnv === 'function' && G && G.world) buildEnv();
   }
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
   renderer.outputEncoding = THREE.sRGBEncoding;
@@ -4612,7 +4718,33 @@ FC.UI = (() => {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(78, 1, 0.04, 900);
   FC.camera = camera;
-  const EXPOSURE = { arena: 1.0, street: 1.05, beach: 0.95, snow: 1.05 };
+  const EXPOSURE = { arena: 1.0, street: 1.05, beach: 0.9, snow: 1.02 };
+  // ambiente (IBL): gera um mapa de reflexo a partir do céu do próprio mapa
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  let envRT = null;
+  function buildEnv() {
+    try {
+      if (envRT) { envRT.dispose(); envRT = null; }
+      scene.environment = null;
+      if (FC.settings.quality === 'baixa' || !G.world) return;
+      let skyMesh = null;
+      G.world.group.traverse(o => { if (!skyMesh && o.isMesh && o.material && o.material.uniforms && o.material.uniforms.sunDir) skyMesh = o; });
+      if (!skyMesh) return;
+      // céu -> imagem equiretangular (gradiente) -> PMREM
+      const u = skyMesh.material.uniforms, gcol = { grass: '#2f6b35', frost: '#7d9a86', concrete: '#5d5a62', sand: '#cdb47c' }[G.world.map.surface] || '#555555';
+      const cv = document.createElement('canvas'); cv.width = 256; cv.height = 128; const g2 = cv.getContext('2d');
+      const css = c => '#' + c.getHexString();
+      const gr = g2.createLinearGradient(0, 0, 0, 128);
+      gr.addColorStop(0, css(u.top.value)); gr.addColorStop(0.47, css(u.hor.value)); gr.addColorStop(0.5, css(u.hor.value)); gr.addColorStop(0.56, gcol); gr.addColorStop(1, gcol);
+      g2.fillStyle = gr; g2.fillRect(0, 0, 256, 128);
+      // força do ambiente por mapa (escurece a imagem): mais contraste, sem 'lavar' a cena
+      const ENV_K = { arena: 0.55, street: 0.5, beach: 0.32, snow: 0.4 }[G.world.map.id] || 0.45;
+      g2.fillStyle = `rgba(0,0,0,${1 - ENV_K})`; g2.fillRect(0, 0, 256, 128);
+      const tex = new THREE.CanvasTexture(cv); tex.mapping = THREE.EquirectangularReflectionMapping; tex.encoding = THREE.sRGBEncoding;
+      envRT = pmrem.fromEquirectangular(tex); tex.dispose();
+      scene.environment = envRT.texture;
+    } catch (e) { console.warn('ambiente IBL indisponível', e); scene.environment = null; }
+  }
 
   const G = {
     state: 'menu', mode: 'solo', world: null, ball: new FC.Ball.Ball(scene), me: null, remotes: new Map(),
@@ -4634,6 +4766,7 @@ FC.UI = (() => {
     G.world = FC.Maps.build(scene, id);
     FC.Caos.onMap(G.world.map);
     renderer.toneMappingExposure = EXPOSURE[id] || 1;
+    buildEnv();
     applyQuality();
     G.ball.setMap(G.world);
     if (G.state === 'play') FC.Audio.setAmbient(id);
