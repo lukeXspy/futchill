@@ -338,6 +338,12 @@ body.touchMode #slots .slot{width:58px;height:58px}
 body.touchMode #power{bottom:auto;top:40%}
 body.touchMode #possess{bottom:auto;top:96px}body.touchMode #stam{bottom:auto;top:88px}body.touchMode #dribP{bottom:auto;top:120px}
 body.touchMode #tut{top:56px;z-index:6}
+#cloudModal{position:fixed;inset:0;z-index:31;display:grid;place-items:center;background:rgba(4,6,12,.65);backdrop-filter:blur(5px)}
+#cloudModal .panel{width:min(560px,94vw);max-height:88vh;overflow:auto}#cloudModal .fbtns{display:flex;gap:8px;margin-top:8px}
+#ckMsg{min-height:18px;margin:8px 0 0;color:#86efac}#ckMsg.bad{color:#fca5a5}.rkH{margin:14px 0 6px}
+#rkList{display:grid;gap:4px;margin-top:8px}.rkRow{display:flex;align-items:center;gap:10px;padding:7px 10px;border:1px solid var(--line);border-radius:10px}
+.rkRow.me{border-color:#facc15;background:rgba(250,204,21,.1)}.rkPos{width:30px;text-align:center}.rkRow small{opacity:.6}.rkVal{margin-left:auto;font-weight:800;color:#facc15}.rkMsg{opacity:.75;padding:8px}
+.cloudbtn{width:100%;margin-bottom:8px}
 #saveModal{position:fixed;inset:0;z-index:31;display:grid;place-items:center;background:rgba(4,6,12,.65);backdrop-filter:blur(5px)}
 #saveModal .panel{width:min(520px,94vw)}#saveTx{width:100%;box-sizing:border-box;background:#0b1020;color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:8px;font:12px monospace;margin:8px 0}
 #saveModal .fbtns{display:flex;gap:8px}
@@ -383,6 +389,7 @@ body.touchMode #tut{top:56px;z-index:6}
   <section class="panel" id="creator">
     <div class="logo"><h1>FUT CHILL</h1><span>futebol 3D com os amigos</span><small id="verTag" class="verTag" title="Versão do jogo"></small></div>
     <div class="menuTop"><button class="btn" id="bTut">Como jogar</button><button class="btn" id="bSettings">Configurações</button><button class="btn hidden" id="bExit">Sair do jogo</button></div>
+    <button class="btn cloudbtn" id="bCloud">👤 Entrar / criar conta · 🏆 Ranking</button>
     <button class="btn shopbtn" id="bShop"><span class="coin"></span><span class="coins">0</span> moedas · <b>Loja</b></button>
     <div class="two">
       <div class="field"><label for="pName">Nome</label><input id="pName" type="text" maxlength="12"></div>
@@ -489,6 +496,20 @@ body.touchMode #tut{top:56px;z-index:6}
   <div id="dStreak"></div>
   <div id="dDays"></div>
   <button class="btn main" id="bDaily" style="width:100%">Pegar prêmio</button>
+</div></div>
+<div id="cloudModal" class="hidden"><div class="panel">
+  <div class="achHead"><h2>Conta e ranking</h2><button class="btn" id="bCloudClose">Fechar</button></div>
+  <div id="ckOut">
+    <p class="note">Crie uma conta só com <b>nome e senha</b> (sem e-mail). Seu nível, moedas e itens ficam salvos e você aparece no ranking. Dá para entrar no PC e no celular.</p>
+    <div class="two"><div class="field"><label for="ckName">Nome da conta</label><input id="ckName" type="text" maxlength="16" autocomplete="username" placeholder="ex: luigi10"></div>
+    <div class="field"><label for="ckPass">Senha</label><input id="ckPass" type="password" maxlength="64" autocomplete="current-password" placeholder="mínimo 6"></div></div>
+    <div class="fbtns"><button class="btn main" id="bCkIn">Entrar</button><button class="btn" id="bCkUp">Criar conta</button></div>
+  </div>
+  <div id="ckIn" class="hidden"><p class="note">Você está na conta <b id="ckWho"></b>. Seu progresso é salvo sozinho no fim de cada partida.</p><button class="btn" id="bCkOut">Sair da conta</button></div>
+  <div id="ckMsg" class="note"></div>
+  <h3 class="rkH">🏆 Ranking</h3>
+  <div class="row" id="rkTabs"></div>
+  <div id="rkList"></div>
 </div></div>
 <div id="achModal" class="hidden"><div class="panel">
   <div class="achHead"><h2>Conquistas</h2><button class="btn" id="bAchClose">Fechar</button></div>
@@ -684,7 +705,7 @@ FC.util = {
    Mostra a versão no menu e avisa quando existe uma versão
    mais nova publicada (lê version.json do site, sem cache).
    ========================================================= */
-FC.VERSION = { n: '4.6', build: '1796346813', date: '03/12/2026' };
+FC.VERSION = { n: '4.7', build: '1796348717', date: '03/12/2026' };
 FC.Version = (() => {
   const dev = FC.VERSION.build.indexOf('__') === 0;
   let shown = false;
@@ -11086,7 +11107,7 @@ FC.Progress = (() => {
   ];
 
   /* ---------------- estado ---------------- */
-  const STATS0 = { goals: 0, assists: 0, wins: 0, draws: 0, losses: 0, matches: 0, volleys: 0, curves: 0, bombas: 0, tackles: 0, saves: 0, hattricks: 0, hardWins: 0, cleanWins: 0, comebacks: 0, missions: 0 };
+  const STATS0 = { goals: 0, assists: 0, wins: 0, draws: 0, losses: 0, matches: 0, volleys: 0, curves: 0, bombas: 0, tackles: 0, saves: 0, hattricks: 0, hardWins: 0, cleanWins: 0, comebacks: 0, missions: 0, oles: 0 };
   let p = store.get('fc_prog', null);
   if (!p || typeof p !== 'object') p = {};
   p = Object.assign({ xp: 0, level: 1, stats: {}, ach: {}, daily: {} }, p);
@@ -11171,7 +11192,7 @@ FC.Progress = (() => {
     d = d || {};
     const s = p.stats;
     switch (type) {
-      case 'ole': gainXP(8, 'olé'); break;
+      case 'ole': s.oles = (s.oles || 0) + 1; gainXP(8, 'olé'); break;
       case 'goal': {
         s.goals++; sess.goals++;
         gainXP(XP.goal, 'gol'); bumpMission('goals3'); bumpMission('goals6');
@@ -11200,6 +11221,7 @@ FC.Progress = (() => {
         } else if (d.result === 'draw') { s.draws++; gainXP(XP.draw, 'empate'); }
         else { s.losses++; gainXP(XP.loss, 'partida'); }
         save(); checkAch();
+        if (FC.Cloud) FC.Cloud.push();   // atualiza ranking e progresso na conta
         break;
       }
     }
@@ -11336,6 +11358,148 @@ FC.Progress = (() => {
     get level() { return p.level; }, get session() { return sess; },
     _p: () => p, _reset: () => { localStorage.removeItem('fc_prog'); }
   };
+})();
+
+</script>
+<script>
+/* ---- js/cloud.js ---- */
+/* =========================================================
+   FUT CHILL — cloud.js
+   Conta (nome + senha) e ranking online, usando o Supabase.
+   Só a chave PÚBLICA fica aqui: cada jogador só consegue
+   mexer na própria conta (regras RLS no banco).
+   ========================================================= */
+FC.Cloud = (() => {
+  const URL = 'https://avcabevwqcirwgiffjmw.supabase.co';
+  const KEY = 'sb_publishable_HzDvO_mLz1odD4AmFKPv6A_PD5rGYce';
+  const DOMAIN = '@jogador.futchill.app';           // o nome vira um "e-mail" interno (ninguém recebe nada)
+  const SAVE_KEYS = ['fc_prog', 'fc_econ', 'fc_profile', 'fc_tut_done', 'fc_rule', 'fc_level', 'fc_tsize'];
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const store = FC.util.store;
+  let auth = store.get('fc_auth', null);   // { access, refresh, exp, id, name }
+
+  const validName = n => /^[A-Za-z0-9_]{3,16}$/.test(n);
+
+  async function api(path, opt = {}, useAuth = true) {
+    const h = Object.assign({ apikey: KEY, 'Content-Type': 'application/json' }, opt.headers || {});
+    if (useAuth && auth) { await fresh(); if (auth) h.Authorization = 'Bearer ' + auth.access; }
+    const r = await fetch(URL + path, Object.assign({}, opt, { headers: h }));
+    const txt = await r.text(); let j = null; try { j = txt ? JSON.parse(txt) : null; } catch (e) { j = txt; }
+    if (!r.ok) { const e = new Error((j && (j.msg || j.message || j.error_description || j.error)) || ('Erro ' + r.status)); e.status = r.status; e.body = j; throw e; }
+    return j;
+  }
+  function keep(j, name) {
+    auth = { access: j.access_token, refresh: j.refresh_token, exp: Date.now() + (j.expires_in || 3600) * 1000, id: j.user && j.user.id, name: name || (auth && auth.name) };
+    store.set('fc_auth', auth);
+  }
+  async function fresh() {
+    if (!auth || Date.now() < auth.exp - 60000) return;
+    try {
+      const r = await fetch(URL + '/auth/v1/token?grant_type=refresh_token', { method: 'POST', headers: { apikey: KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ refresh_token: auth.refresh }) });
+      if (!r.ok) throw new Error('sessão expirou');
+      keep(await r.json());
+    } catch (e) { auth = null; store.set('fc_auth', null); render(); }
+  }
+
+  // ---- conta ----
+  async function signUp(name, pass) {
+    if (!validName(name)) throw new Error('Nome: de 3 a 16 letras, números ou _ (sem espaço e sem acento).');
+    if (pass.length < 6) throw new Error('A senha precisa de pelo menos 6 caracteres.');
+    const taken = await api('/rest/v1/profiles?select=id&name=ilike.' + encodeURIComponent(name.replace(/_/g, '\\_')), {}, false);
+    if (taken && taken.length) throw new Error('Esse nome já tem dono. Escolha outro.');
+    let j;
+    try { j = await api('/auth/v1/signup', { method: 'POST', body: JSON.stringify({ email: name.toLowerCase() + DOMAIN, password: pass, data: { name } }) }, false); }
+    catch (e) { if (/already|registered|exists/i.test(e.message)) throw new Error('Esse nome já tem dono. Escolha outro.'); throw e; }
+    if (!j || !j.access_token) throw new Error('Não deu para criar a conta agora. Tente de novo.');
+    keep(j, name);
+    await api('/rest/v1/profiles', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ id: auth.id, name }) });
+    await push(true);
+  }
+  async function signIn(name, pass) {
+    if (!validName(name)) throw new Error('Nome inválido.');
+    let j;
+    try { j = await api('/auth/v1/token?grant_type=password', { method: 'POST', body: JSON.stringify({ email: name.toLowerCase() + DOMAIN, password: pass }) }, false); }
+    catch (e) { throw new Error(e.status === 400 ? 'Nome ou senha errados.' : e.message); }
+    keep(j, name);
+    const pr = await api('/rest/v1/profiles?select=name&id=eq.' + auth.id);
+    if (pr && pr[0]) { auth.name = pr[0].name; store.set('fc_auth', auth); }
+    else await api('/rest/v1/profiles', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ id: auth.id, name }) });
+    // progresso: fica o maior (nuvem x este aparelho)
+    const sv = await api('/rest/v1/saves?select=data&id=eq.' + auth.id);
+    const cloud = sv && sv[0] && sv[0].data;
+    if (cloud && score(cloud) > score(localData())) { applyData(cloud); return 'reload'; }
+    await push(true);
+  }
+  function signOut() {
+    if (auth) fetch(URL + '/auth/v1/logout', { method: 'POST', headers: { apikey: KEY, Authorization: 'Bearer ' + auth.access } }).catch(() => {});
+    auth = null; store.set('fc_auth', null); render();
+  }
+
+  // ---- progresso ----
+  function localData() { const o = {}; SAVE_KEYS.forEach(k => { const v = localStorage.getItem(k); if (v !== null) o[k] = v; }); return o; }
+  function applyData(o) { for (const k of SAVE_KEYS) if (typeof o[k] === 'string') localStorage.setItem(k, o[k]); }
+  function score(o) { try { const p = JSON.parse(o.fc_prog || '{}'); return (p.level || 1) * 100000 + (p.xp || 0); } catch (e) { return 0; } }
+  let pushT = null, pushing = false;
+  async function push(now) {
+    if (!auth) return;
+    if (!now) { clearTimeout(pushT); pushT = setTimeout(() => push(true), 1500); return; }
+    if (pushing) return; pushing = true;
+    try {
+      const p = FC.Progress && FC.Progress._p ? FC.Progress._p() : { level: 1, xp: 0, stats: {} }, s = p.stats || {};
+      const clamp = (v, m) => Math.max(0, Math.min(m, Math.floor(v || 0)));
+      const row = { id: auth.id, name: auth.name, level: clamp(p.level, 999) || 1, xp: clamp(p.xp, 1e8), wins: clamp(s.wins, 1e6), goals: clamp(s.goals, 1e7), oles: clamp(s.oles, 1e7), matches: clamp(s.matches, 1e6), updated_at: new Date().toISOString() };
+      await api('/rest/v1/profiles?on_conflict=id', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify(row) });
+      await api('/rest/v1/saves?on_conflict=id', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify({ id: auth.id, data: localData(), updated_at: new Date().toISOString() }) });
+    } catch (e) { console.warn('nuvem', e); }
+    pushing = false;
+  }
+
+  // ---- ranking ----
+  const BOARDS = [['wins', 'Vitórias'], ['goals', 'Gols'], ['oles', 'Olés'], ['level', 'Nível']];
+  let board = 'wins';
+  async function loadBoard() {
+    const el = $('rkList'); if (!el) return;
+    el.innerHTML = '<div class="rkMsg">Carregando...</div>';
+    try {
+      const order = board === 'level' ? 'level.desc,xp.desc' : board + '.desc,level.desc';
+      const rows = await api('/rest/v1/profiles?select=name,level,wins,goals,oles,matches&order=' + order + '&limit=30', {}, false);
+      if (!rows || !rows.length) { el.innerHTML = '<div class="rkMsg">Ninguém no ranking ainda. Jogue uma partida e seja o primeiro!</div>'; return; }
+      const me = auth && auth.name && auth.name.toLowerCase();
+      el.innerHTML = rows.map((r, i) => `<div class="rkRow ${me && r.name.toLowerCase() === me ? 'me' : ''}"><span class="rkPos">${i < 3 ? ['🥇', '🥈', '🥉'][i] : (i + 1) + 'º'}</span><b>${esc(r.name)}</b><small>Nv ${r.level}</small><span class="rkVal">${board === 'level' ? 'Nv ' + r.level : r[board]}</span></div>`).join('');
+    } catch (e) { el.innerHTML = '<div class="rkMsg">Sem conexão com o ranking agora.</div>'; }
+  }
+
+  // ---- tela ----
+  function render() {
+    const b = $('bCloud'); if (b) b.innerHTML = auth ? `👤 <b>${esc(auth.name)}</b> · 🏆 Ranking` : '👤 Entrar / criar conta · 🏆 Ranking';
+    if (!$('cloudModal')) return;
+    $('ckOut').classList.toggle('hidden', !!auth); $('ckIn').classList.toggle('hidden', !auth);
+    if (auth) $('ckWho').textContent = auth.name;
+  }
+  function msg(t, bad) { const m = $('ckMsg'); m.textContent = t || ''; m.classList.toggle('bad', !!bad); }
+  function open() { render(); msg(''); $('cloudModal').classList.remove('hidden'); markBoard(); loadBoard(); }
+  function markBoard() { $('rkTabs').querySelectorAll('button').forEach(x => x.classList.toggle('on', x.dataset.v === board)); }
+  function init() {
+    if (!$('cloudModal')) return;
+    $('rkTabs').innerHTML = BOARDS.map(([id, l]) => `<button class="chip" data-v="${id}">${l}</button>`).join('');
+    $('rkTabs').onclick = e => { const x = e.target.closest('button'); if (!x) return; board = x.dataset.v; markBoard(); loadBoard(); };
+    $('bCloud').onclick = open;
+    $('bCloudClose').onclick = () => $('cloudModal').classList.add('hidden');
+    $('cloudModal').addEventListener('click', e => { if (e.target.id === 'cloudModal') $('cloudModal').classList.add('hidden'); });
+    const go = async (fn, okTxt) => {
+      const n = $('ckName').value.trim(), p = $('ckPass').value;
+      msg('Aguarde...');
+      try { const r = await fn(n, p); $('ckPass').value = ''; if (r === 'reload') { msg('Progresso da sua conta carregado! Recarregando...'); setTimeout(() => location.reload(), 900); return; } msg(okTxt); render(); loadBoard(); }
+      catch (e) { msg(e.message || 'Deu erro. Tente de novo.', true); }
+    };
+    $('bCkIn').onclick = () => go(signIn, 'Entrou! Seu progresso agora fica salvo na conta.');
+    $('bCkUp').onclick = () => go(signUp, 'Conta criada! Seu progresso agora fica salvo na conta.');
+    $('bCkOut').onclick = () => { signOut(); msg('Você saiu da conta.'); loadBoard(); };
+    render();
+    if (auth) push(true);
+  }
+  return { init, push, get user() { return auth && auth.name; }, _api: api };
 })();
 
 </script>
@@ -12677,6 +12841,7 @@ FC.UI = (() => {
   FC.Model.load();
   FC.Model.whenReady(ok => { if (!ok) return; try { FC.Avatar.rebuildAll(); FC.UI.refreshPreview && FC.UI.refreshPreview(); } catch (e) { console.warn(e); } });
   FC.Progress.init();
+  if (FC.Cloud) FC.Cloud.init();
   FC.Tutorial.intro(() => FC.Progress.dailyCheck());
   requestAnimationFrame(frame);
 })();
