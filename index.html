@@ -32,7 +32,7 @@ h1,h2,h3{font-family:var(--cond);margin:0;letter-spacing:.01em}
 .field{margin:10px 0}
 .field>label{display:block;font-size:13px;color:var(--mute);margin-bottom:6px;font-weight:600}
 .row{display:flex;gap:8px;flex-wrap:wrap}
-input[type=text],input[type=number]{width:100%;background:rgba(255,255,255,.06);border:1px solid var(--line);color:var(--ink);border-radius:10px;padding:10px 12px;font:16px Barlow,sans-serif}
+input[type=text],input[type=number],input[type=password]{width:100%;background:rgba(255,255,255,.06);border:1px solid var(--line);color:var(--ink);border-radius:10px;padding:10px 12px;font:16px Barlow,sans-serif}
 input:focus-visible,button:focus-visible{outline:2px solid var(--sea);outline-offset:2px}
 .sw{width:30px;height:30px;border-radius:50%;border:2px solid rgba(255,255,255,.15);padding:0}
 .sw.on{border-color:#fff;box-shadow:0 0 0 2px var(--sun)}
@@ -728,7 +728,7 @@ FC.util = {
    Mostra a versão no menu e avisa quando existe uma versão
    mais nova publicada (lê version.json do site, sem cache).
    ========================================================= */
-FC.VERSION = { n: '5.7', build: '1796394923', date: '04/12/2026' };
+FC.VERSION = { n: '5.7', build: '1796394997', date: '04/12/2026' };
 FC.Version = (() => {
   const dev = FC.VERSION.build.indexOf('__') === 0;
   let shown = false;
