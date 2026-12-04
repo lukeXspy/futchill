@@ -705,7 +705,7 @@ FC.util = {
    Mostra a versão no menu e avisa quando existe uma versão
    mais nova publicada (lê version.json do site, sem cache).
    ========================================================= */
-FC.VERSION = { n: '4.8', build: '1796350153', date: '03/12/2026' };
+FC.VERSION = { n: '4.9', build: '1796350679', date: '03/12/2026' };
 FC.Version = (() => {
   const dev = FC.VERSION.build.indexOf('__') === 0;
   let shown = false;
@@ -8208,6 +8208,11 @@ FC.Player = (() => {
         if (!held) {
           this.pendingKick = { type: this.chargeType, power: Math.max(0.08, this.charge), curve: this.curveMode, t: 0.085, chip: !!this.chipShot };
           if (!this.gkHold) this.pendingKick.t = FC.kickDelay(this.pendingKick.type, this.pendingKick.power);
+          if (this.pendingKick.type === 'shoot' && this.canBike(ball)) this.pendingKick.t = 0.03;   // bicicleta: sai na hora
+          else if (this.pendingKick.type === 'shoot' && !this.hasBall && ball.pos.y > 0.45) {   // voleio: bola no ar na altura da cintura -> pega de primeira
+            const h = ball.pos.y - this.pos.y, dd = Math.hypot(ball.pos.x - this.pos.x, ball.pos.z - this.pos.z);
+            if (h > 0.3 && h <= 1.3 && dd < 1.9) this.pendingKick.t = 0.05;
+          }
           this.chipShot = false;
           FC.ShotFx && FC.ShotFx.hideAim();
           this.avatar.play(this.gkHold ? (this.pendingKick.type === 'shoot' ? 'shoot' : 'throw') : this.pendingKick.type === 'pass' ? 'pass' : 'shoot', this.pendingKick.power);
@@ -8265,7 +8270,7 @@ FC.Player = (() => {
       }
       // cabeceio
       const headRel = bp.y - (this.pos.y + 1.7);
-      if (this.headCD <= 0 && !(this.bikeT > 0) && (this.chapeuT || 0) < 0.9 && Math.abs(headRel) < 0.32 && dist < 0.55) {
+      if (this.headCD <= 0 && !(this.bikeT > 0) && this.chargeType !== 'shoot' && !this.pendingKick && (this.chapeuT || 0) < 0.9 && Math.abs(headRel) < 0.32 && dist < 0.55) {
         const sp = 7 + ball.vel.length() * 0.3 + (this.onGround ? 0 : 3);
         const el = clamp(this.pitch + 0.15, -0.5, 0.7);
         const v = new V3().copy(f).multiplyScalar(Math.cos(el) * sp); v.y = Math.sin(el) * sp;
@@ -8581,6 +8586,12 @@ FC.Player = (() => {
     }
     gkRelease(ball, v) { this.gkHold = false; this.gkCD = 0.7; this.applyHit(ball, v, new V3(), 0.5); }
 
+    // bola no "ponto de bicicleta": alta (do peito para cima) e perto
+    canBike(ball) {
+      if (this.isKeeper || this.gkHold) return false;
+      const h = ball.pos.y - this.pos.y, dx = ball.pos.x - this.pos.x, dz = ball.pos.z - this.pos.z;
+      return h > 1.3 && h < 2.9 && Math.hypot(dx, dz) < 2.1;   // mais baixo que isso (cintura) = voleio
+    }
     contactKick(k, ball, f, r) {
       this.flickT = 0;
       this.lastKick = { type: k.type, t: this.time, curve: k.curve };
@@ -8603,10 +8614,10 @@ FC.Player = (() => {
       const zone = flickBall ? 3.4 : 1.8;
       const relB = new V3(ball.pos.x - this.pos.x, 0, ball.pos.z - this.pos.z), dB = relB.length();
       // BICICLETA: bola alta (acima da cintura) bem perto -> vira de costas no ar e chuta por cima da cabeça para onde você mira
-      if (k.type === 'shoot' && !this.isKeeper && h > 1.15 && h < 2.7 && dB < 1.7 && !flickBall) {
+      if (k.type === 'shoot' && this.canBike(ball)) {
+        if (dB > 0.7) { this.vel.x += relB.x / dB * Math.min(5, dB * 3); this.vel.z += relB.z / dB * Math.min(5, dB * 3); }   // chega na bola
         if (this.onGround) { this.vel.y = 3.6; this.onGround = false; }
         this.headCD = 0.8;
-        this.vel.x *= 0.3; this.vel.z *= 0.3;
         const p = Math.max(0.7, k.power), speed = 18 + p * 20;
         const el = clamp(this.pitch * 0.6 + 0.02, -0.2, 0.4);
         const v = f.clone().multiplyScalar(Math.cos(el) * speed); v.y = Math.sin(el) * speed;
