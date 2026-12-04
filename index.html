@@ -715,7 +715,7 @@ FC.util = {
    Mostra a versão no menu e avisa quando existe uma versão
    mais nova publicada (lê version.json do site, sem cache).
    ========================================================= */
-FC.VERSION = { n: '5.3', build: '1796382573', date: '04/12/2026' };
+FC.VERSION = { n: '5.4', build: '1796382852', date: '04/12/2026' };
 FC.Version = (() => {
   const dev = FC.VERSION.build.indexOf('__') === 0;
   let shown = false;
@@ -8450,7 +8450,7 @@ FC.Player = (() => {
       this.firulaCD = 0.55; this.dodgeT = 0.45; this.firulaN = (this.firulaN || 0) + 1;
       this.ole = { t: 0, near: foe < 2.8, d0: foe };
       let kind;
-      const manual = Math.abs(inp.moveX) > 0.4 || inp.moveY < -0.4;   // com A/D ou S você escolhe o drible
+      const manual = (Math.abs(inp.moveX) > 0.4 && inp.moveY < 0.3) || inp.moveY < -0.4;   // correndo na diagonal (W+A/D) continua no automático   // com A/D ou S você escolhe o drible
       if (!manual) {
         // DRIBLE INTELIGENTE: só o R (ou o botão FIRULA) — o jogo escolhe o drible pelo marcador
         const P = this.nearFoePos, run = hs > 4.5;
@@ -8474,7 +8474,7 @@ FC.Player = (() => {
           else kind = pick(['pedalada', 'finta', 'giro', 'sola', 'cruyff', 'paradinha']);
         }
         else if (ahead > -0.5) kind = pick(['elastico', 'finta', 'ziguezague', 'sola']);       // marcador do lado
-        else kind = 'giro';                                              // chegando por trás
+        else kind = pick(['giro', 'sola', 'ziguezague', 'cruyff']);     // chegando por trás
         this.firSide = side;
         inp = Object.assign({}, inp, { moveX: 0, moveY: 0 });
         if (kind === 'giro') { inp.moveX = side; inp.moveY = 1; }
@@ -8482,7 +8482,6 @@ FC.Player = (() => {
       } else kind = null;
       if (kind) { /* escolhido acima */ }
       else if (inp.moveY < -0.4) kind = 'puxada';
-      else if (Math.abs(inp.moveX) > 0.4 && inp.moveY > 0.4) kind = 'giro';          // diagonal: roleta (giro de 360°)
       else if (Math.abs(inp.moveX) > 0.4) kind = 'elastico';
       else kind = 'pedalada';                                                     // sem direção: pedalada
       this.ole.kind = kind; this.lastFirKind = kind;
