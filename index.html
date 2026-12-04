@@ -500,13 +500,25 @@ body.touchMode #tut{top:56px;z-index:6}
 </div></div>
 <div id="cloudModal" class="hidden"><div class="panel">
   <div class="achHead"><h2>Conta e ranking</h2><button class="btn" id="bCloudClose">Fechar</button></div>
-  <div id="ckOut">
+  <div id="ckOut"><div id="ckLogin">
     <p class="note">Crie uma conta só com <b>nome e senha</b> (sem e-mail). Seu nível, moedas e itens ficam salvos e você aparece no ranking. Dá para entrar no PC e no celular.</p>
     <div class="two"><div class="field"><label for="ckName">Nome da conta</label><input id="ckName" type="text" maxlength="16" autocomplete="username" placeholder="ex: luigi10"></div>
     <div class="field"><label for="ckPass">Senha</label><input id="ckPass" type="password" maxlength="64" autocomplete="current-password" placeholder="mínimo 6"></div></div>
-    <div class="fbtns"><button class="btn main" id="bCkIn">Entrar</button><button class="btn" id="bCkUp">Criar conta</button></div>
+    <div class="field"><label for="ckSecret">Palavra secreta (só para criar conta)</label><input id="ckSecret" type="text" maxlength="40" autocomplete="off" placeholder="ex: nome do seu primeiro bicho — serve para recuperar a senha"></div>
+    <div class="fbtns"><button class="btn main" id="bCkIn">Entrar</button><button class="btn" id="bCkUp">Criar conta</button><button class="btn" id="bCkForgot">Esqueci a senha</button></div>
   </div>
-  <div id="ckIn" class="hidden"><p class="note">Você está na conta <b id="ckWho"></b>. Seu progresso é salvo sozinho no fim de cada partida.</p><button class="btn" id="bCkOut">Sair da conta</button></div>
+  <div id="ckForgot" class="hidden">
+    <p class="note">Digite o nome da conta, a <b>palavra secreta</b> que você escolheu e a senha nova.</p>
+    <div class="two"><div class="field"><label for="ckFName">Nome da conta</label><input id="ckFName" type="text" maxlength="16" autocomplete="username"></div>
+    <div class="field"><label for="ckFSecret">Palavra secreta</label><input id="ckFSecret" type="text" maxlength="40" autocomplete="off"></div></div>
+    <div class="field"><label for="ckFPass">Senha nova</label><input id="ckFPass" type="password" maxlength="64" autocomplete="new-password" placeholder="mínimo 6"></div>
+    <div class="fbtns"><button class="btn main" id="bCkReset">Trocar a senha</button><button class="btn" id="bCkBack">Voltar</button></div>
+  </div></div>
+  <div id="ckIn" class="hidden"><p class="note">Você está na conta <b id="ckWho"></b>. Seu progresso é salvo sozinho no fim de cada partida.</p>
+    <div id="ckSecBox" class="hidden"><p class="note">⚠️ Sua conta ainda não tem <b>palavra secreta</b>. Sem ela, se esquecer a senha você perde a conta.</p>
+      <div class="field"><label for="ckSec2">Palavra secreta</label><input id="ckSec2" type="text" maxlength="40" autocomplete="off" placeholder="ex: nome do seu primeiro bicho"></div>
+      <div class="fbtns"><button class="btn main" id="bCkSec">Salvar palavra secreta</button></div></div>
+    <button class="btn" id="bCkOut">Sair da conta</button></div>
   <div id="ckMsg" class="note"></div>
   <h3 class="rkH">🏆 Ranking</h3>
   <div class="row" id="rkTabs"></div>
@@ -715,7 +727,7 @@ FC.util = {
    Mostra a versão no menu e avisa quando existe uma versão
    mais nova publicada (lê version.json do site, sem cache).
    ========================================================= */
-FC.VERSION = { n: '5.6', build: '1796384686', date: '04/12/2026' };
+FC.VERSION = { n: '5.7', build: '1796394767', date: '04/12/2026' };
 FC.Version = (() => {
   const dev = FC.VERSION.build.indexOf('__') === 0;
   let shown = false;
@@ -11661,6 +11673,7 @@ FC.Cloud = (() => {
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const store = FC.util.store;
   let auth = store.get('fc_auth', null);   // { access, refresh, exp, id, name }
+  let hasSecret = null, forgot = false;
 
   const validName = n => /^[A-Za-z0-9_]{3,16}$/.test(n);
 
@@ -11689,6 +11702,8 @@ FC.Cloud = (() => {
   async function signUp(name, pass) {
     if (!validName(name)) throw new Error('Nome: de 3 a 16 letras, números ou _ (sem espaço e sem acento).');
     if (pass.length < 6) throw new Error('A senha precisa de pelo menos 6 caracteres.');
+    const secret = ($('ckSecret') && $('ckSecret').value || '').trim();
+    if (secret.length < 3) throw new Error('Escolha uma palavra secreta (mínimo 3 letras). Ela serve para recuperar a senha se você esquecer.');
     const taken = await api('/rest/v1/profiles?select=id&name=ilike.' + encodeURIComponent(name.replace(/_/g, '\\_')), {}, false);
     if (taken && taken.length) throw new Error('Esse nome já tem dono. Escolha outro.');
     let j;
@@ -11697,7 +11712,31 @@ FC.Cloud = (() => {
     if (!j || !j.access_token) throw new Error('Não deu para criar a conta agora. Tente de novo.');
     keep(j, name);
     await api('/rest/v1/profiles', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ id: auth.id, name }) });
+    try { await setSecret(secret); } catch (e) { console.warn('palavra secreta', e); }
     await push(true);
+  }
+  // ---- palavra secreta / esqueci a senha ----
+  async function setSecret(secret) {
+    secret = String(secret || '').trim();
+    if (secret.length < 3) throw new Error('A palavra secreta precisa de pelo menos 3 letras.');
+    await api('/rest/v1/rpc/fc_set_secret', { method: 'POST', body: JSON.stringify({ secret }) });
+    hasSecret = true; render();
+  }
+  async function checkSecret() {
+    if (!auth) return;
+    try { hasSecret = !!(await api('/rest/v1/rpc/fc_has_secret', { method: 'POST', body: '{}' })); } catch (e) { hasSecret = null; }
+    render();
+  }
+  async function resetPass(name, secret, pass) {
+    if (!validName(name)) throw new Error('Digite o nome da conta.');
+    if (!secret.trim()) throw new Error('Digite a palavra secreta.');
+    if (pass.length < 6) throw new Error('A senha nova precisa de pelo menos 6 caracteres.');
+    const r = await api('/rest/v1/rpc/fc_reset_password', { method: 'POST', body: JSON.stringify({ p_name: name, p_secret: secret, p_new: pass }) }, false);
+    if (r === 'ok') return signIn(name, pass);
+    if (r === 'sem') throw new Error('Essa conta não cadastrou palavra secreta, então não dá para recuperar por aqui.');
+    if (r === 'travado') throw new Error('Muitas tentativas erradas. Espere 15 minutos e tente de novo.');
+    if (r === 'curta') throw new Error('A senha nova precisa de pelo menos 6 caracteres.');
+    throw new Error('Nome ou palavra secreta errados.');
   }
   async function signIn(name, pass) {
     if (!validName(name)) throw new Error('Nome inválido.');
@@ -11732,7 +11771,9 @@ FC.Cloud = (() => {
       const p = FC.Progress && FC.Progress._p ? FC.Progress._p() : { level: 1, xp: 0, stats: {} }, s = p.stats || {};
       const clamp = (v, m) => Math.max(0, Math.min(m, Math.floor(v || 0)));
       const row = { id: auth.id, name: auth.name, level: clamp(p.level, 999) || 1, xp: clamp(p.xp, 1e8), wins: clamp(s.wins, 1e6), goals: clamp(s.goals, 1e7), oles: clamp(s.oles, 1e7), matches: clamp(s.matches, 1e6), rp: clamp(s.rp, 100000), updated_at: new Date().toISOString() };
-      await api('/rest/v1/profiles?on_conflict=id', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify(row) });
+      // atualiza a linha (o banco confere se os números subiram de um jeito possível); se não existir, cria
+      const upd = await api('/rest/v1/profiles?id=eq.' + auth.id, { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify(row) });
+      if (!upd || !upd.length) await api('/rest/v1/profiles', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ id: auth.id, name: auth.name }) });
       await api('/rest/v1/saves?on_conflict=id', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify({ id: auth.id, data: localData(), updated_at: new Date().toISOString() }) });
     } catch (e) { console.warn('nuvem', e); }
     pushing = false;
@@ -11759,6 +11800,9 @@ FC.Cloud = (() => {
     if (!$('cloudModal')) return;
     $('ckOut').classList.toggle('hidden', !!auth); $('ckIn').classList.toggle('hidden', !auth);
     if (auth) $('ckWho').textContent = auth.name;
+    $('ckSecBox').classList.toggle('hidden', !(auth && hasSecret === false));
+    $('ckForgot').classList.toggle('hidden', !forgot || !!auth);
+    $('ckLogin').classList.toggle('hidden', forgot);
   }
   function msg(t, bad) { const m = $('ckMsg'); m.textContent = t || ''; m.classList.toggle('bad', !!bad); }
   function open() { render(); msg(''); $('cloudModal').classList.remove('hidden'); markBoard(); loadBoard(); }
@@ -11773,14 +11817,24 @@ FC.Cloud = (() => {
     const go = async (fn, okTxt) => {
       const n = $('ckName').value.trim(), p = $('ckPass').value;
       msg('Aguarde...');
-      try { const r = await fn(n, p); $('ckPass').value = ''; if (r === 'reload') { msg('Progresso da sua conta carregado! Recarregando...'); setTimeout(() => location.reload(), 900); return; } msg(okTxt); render(); loadBoard(); }
+      try { const r = await fn(n, p); $('ckPass').value = ''; if ($('ckSecret')) $('ckSecret').value = ''; checkSecret(); if (r === 'reload') { msg('Progresso da sua conta carregado! Recarregando...'); setTimeout(() => location.reload(), 900); return; } msg(okTxt); render(); loadBoard(); }
       catch (e) { msg(e.message || 'Deu erro. Tente de novo.', true); }
     };
     $('bCkIn').onclick = () => go(signIn, 'Entrou! Seu progresso agora fica salvo na conta.');
     $('bCkUp').onclick = () => go(signUp, 'Conta criada! Seu progresso agora fica salvo na conta.');
-    $('bCkOut').onclick = () => { signOut(); msg('Você saiu da conta.'); loadBoard(); };
+    $('bCkOut').onclick = () => { signOut(); hasSecret = null; msg('Você saiu da conta.'); loadBoard(); };
+    $('bCkForgot').onclick = () => { forgot = true; msg(''); if ($('ckName').value) $('ckFName').value = $('ckName').value; render(); };
+    $('bCkBack').onclick = () => { forgot = false; msg(''); render(); };
+    $('bCkReset').onclick = async () => {
+      msg('Aguarde...');
+      try { const r = await resetPass($('ckFName').value.trim(), $('ckFSecret').value, $('ckFPass').value); $('ckFPass').value = ''; $('ckFSecret').value = ''; forgot = false;
+        if (r === 'reload') { msg('Senha trocada! Carregando seu progresso...'); setTimeout(() => location.reload(), 900); return; }
+        msg('Senha trocada! Você já entrou na conta.'); render(); loadBoard(); checkSecret(); }
+      catch (e) { msg(e.message || 'Deu erro. Tente de novo.', true); }
+    };
+    $('bCkSec').onclick = async () => { msg('Aguarde...'); try { await setSecret($('ckSec2').value); $('ckSec2').value = ''; msg('Palavra secreta salva! Se esquecer a senha, use "Esqueci a senha".'); } catch (e) { msg(e.message, true); } };
     render();
-    if (auth) push(true);
+    if (auth) { push(true); checkSecret(); }
   }
   return { init, push, get user() { return auth && auth.name; }, _api: api };
 })();
