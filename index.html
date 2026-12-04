@@ -715,7 +715,7 @@ FC.util = {
    Mostra a versão no menu e avisa quando existe uma versão
    mais nova publicada (lê version.json do site, sem cache).
    ========================================================= */
-FC.VERSION = { n: '5.4', build: '1796382852', date: '04/12/2026' };
+FC.VERSION = { n: '5.5', build: '1796383748', date: '04/12/2026' };
 FC.Version = (() => {
   const dev = FC.VERSION.build.indexOf('__') === 0;
   let shown = false;
@@ -7500,6 +7500,20 @@ FC.Avatar = (() => {
       if (X.lZ !== null) L.thigh.rotation.z = damp('lZ', X.lZ, kFast);
       if (X.rA !== null) R.ankle.rotation.x = damp('rA', X.rA, kFast);
 
+      // ---- JOGANDO SOLTO com a bola (estilo Rematch): corpo baixo, olhando a bola, inclina para onde a bola vai
+      // e "dança" com ela — o corpo acompanha cada toque em vez de ficar duro
+      this._bm = (this._bm || 0) + (((a.ball && !a.gk && !this.celeb) ? 1 : 0) - (this._bm || 0)) * Math.min(1, dt * 7);
+      this._sw = (this._sw || 0) + ((a.sway || 0) - (this._sw || 0)) * Math.min(1, dt * 14);
+      const bm = this._bm, sw = this._sw * bm;
+      if (bm > 0.01 && !(X.flip !== null)) {
+        const sOsc = Math.sin(ph) * runAmt;                                   // ombros balançam com a passada
+        X.bx += bm * (0.13 + 0.08 * runAmt) + (this.leanF || 0) * -0.6 * bm;   // um pouco curvado sobre a bola, e mais peso ao acelerar
+        X.bz += -sw * 0.3 - (this.leanR || 0) * 0.9 * bm + sOsc * 0.05 * bm;  // inclina para o lado da bola e para dentro da curva
+        X.by += -bm * (0.05 + 0.03 * Math.abs(sw));                          // joelhos mais dobrados: centro de gravidade baixo
+        X.hx += bm * 0.22;                                                    // cabeça olha a bola
+      }
+      this._byaw = (this._byaw || 0) + ((bm > 0.01 && !this.celeb ? (-sw * 0.38 + Math.sin(ph) * 0.07 * runAmt * bm) : 0) - (this._byaw || 0)) * Math.min(1, dt * 12);
+      if (!this.celeb) this.body.rotation.y = this._byaw;                    // quadril vira para o lado do toque
       // quadril gira com a passada e o tronco compensa; inclina na curva e na corrida
       const bob = sp > 0.3 ? Math.abs(Math.sin(ph)) * 0.045 * runAmt : 0.006 * breath;
       const kB = act ? Math.min(1, dt * 20) : kSoft;
@@ -7655,10 +7669,47 @@ FC.Ball = (() => {
       // guarda o último chute para nomear o gol (bomba / curva / voleio)
       this.shotSpeed = vel.length(); this.shotCurve = Math.abs(this.spin.y); this.shotTag = tag || null;
       this.grounded = false; this.lastTouch = who || null; this.frozen = false;
+      this.guide = null;   // qualquer toque novo cancela o passe guiado
+    }
+
+    /* PASSE NO PÉ: se ninguém cortar, a bola corrige o caminho e chega mansa no pé do companheiro */
+    setGuide(tgt, t) { if (tgt && tgt.pos) this.guide = { tgt, t: Math.min(4, t || 2), turned: 0 }; }
+    guideStep(dt) {
+      const g = this.guide; if (!g) return;
+      const G = FC.game; let held = !!(G && G.ballHeldBy);
+      if (G && !held) {
+        if ((G.me && G.me.hasBall) || (G.bot && G.bot.hasBall)) held = true;
+        else if (FC.TeamAI && FC.TeamAI.bots && FC.TeamAI.bots.some(b => b.hasBall)) held = true;
+        else if (G.remotes) G.remotes.forEach(r => { if (r.state && r.state.hb) held = true; });
+      }
+      g.t -= dt;
+      const T = g.tgt, v = this.vel, p = this.pos;
+      if (held || g.t <= 0 || !T || !T.pos || T.stun > 0 || this.frozen || this.inGoal) { this.guide = null; return; }
+      const tv = T.vel || { x: 0, z: 0 };
+      let hs = Math.hypot(v.x, v.z);
+      const dx0 = T.pos.x - p.x, dz0 = T.pos.z - p.z, d = Math.hypot(dx0, dz0);
+      if (d < 0.55 || hs < 0.4) { this.guide = null; return; }
+      const eta = Math.min(1.2, d / Math.max(hs, 4));
+      const ax = T.pos.x + tv.x * eta * 0.85 - p.x, az = T.pos.z + tv.z * eta * 0.85 - p.z;
+      const cur = Math.atan2(v.x, v.z), want = Math.atan2(ax, az);
+      let da = want - cur; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI;
+      if (Math.abs(da) > 1.6) { this.guide = null; return; }                  // o companheiro foi para trás da bola: deixa a física
+      const low = p.y < 0.7, rate = (low ? 3.2 : 1.3) * dt, step = Math.max(-rate, Math.min(rate, da));
+      g.turned += Math.abs(step); if (g.turned > 1.4) { this.guide = null; return; }
+      const na = cur + step;
+      if (low) {
+        // força certa: chega no pé sem morrer no caminho e sem vir rápido demais para dominar
+        const roll = (this.surf && this.surf.roll) || 2;
+        const need = Math.sqrt(2 * (roll + hs * 0.05) * d) + 1.2;
+        if (hs < need) hs = Math.min(need, hs + 12 * dt);
+        const cap = 6.5 + d * 1.6; if (hs > cap) hs = Math.max(cap, hs - 30 * dt);
+      }
+      v.x = Math.sin(na) * hs; v.z = Math.cos(na) * hs;
     }
 
     step(dt) {
       if (this.frozen) { this.updateMesh(dt); return; }
+      if (this.guide) this.guideStep(dt);
       const n = Math.max(1, Math.ceil(dt / (1 / 240))), h = dt / n;
       for (let i = 0; i < n; i++) this.substep(h);
       // correção suave vinda da rede (cliente)
@@ -8176,7 +8227,7 @@ FC.Player = (() => {
       // avatar
       this.avatar.root.position.copy(this.pos);
       this.avatar.root.rotation.y = this.yaw;
-      this.avatar.animate(dt, { speed: Math.hypot(this.vel.x, this.vel.z), charge: this.chargeType ? this.charge : 0, slide: this.slideT > 0, air: !this.onGround && !(this.diveT > 0), pitch: this.pitch, turn: this.turnRate, ball: this.hasBall,
+      this.avatar.animate(dt, { speed: Math.hypot(this.vel.x, this.vel.z), charge: this.chargeType ? this.charge : 0, slide: this.slideT > 0, air: !this.onGround && !(this.diveT > 0), pitch: this.pitch, turn: this.turnRate, ball: this.hasBall, sway: this.hasBall ? (this.ballSway || 0) : 0,
         gk: !!this.isKeeper, hold: !!this.gkHold, dive: this.diveT > 0 ? this.diveDir : 0, guard: this.guard, ginga: this.ginga, tired: this.tired });
       { // aura do chute carregando: cresce e muda de cor com a força
         const au = this.aura, c = this.chargeType ? this.charge : 0;
@@ -8420,6 +8471,10 @@ FC.Player = (() => {
           const amp = 0.18 + 0.42 * Math.min(1, (hs - 2.2) / 5);
           loose = amp * Math.pow(1 - stride, 1.7);
           target.addScaledVector(f, loose).addScaledVector(r, (this._touchSide || 1) * 0.05 * Math.min(1, hs / 5));
+        }
+        { // para a animação: de que lado a bola está (o corpo acompanha)
+          const latB = (target.x - this.pos.x) * r.x + (target.z - this.pos.z) * r.z - 0.08;
+          this.ballSway = clamp(latB / 0.42, -1, 1) * (this.fir ? 1 : 0.6) + (this.fir ? 0 : (this._touchSide || 0) * 0.3 * Math.min(1, hs / 5));
         }
         // mola: firme quando está colado; mais macia na condução solta (a bola "rola" até o ponto)
         const k = 1 - Math.exp(-dt * (this.fir ? 30 : 28 - 13 * Math.min(1, loose * 4)));
@@ -8811,6 +8866,7 @@ FC.Player = (() => {
       const err = ((1 - quality) * 0.18 + p * p * 0.025) * ((this.oleT > 0 || this.finishT > 0) && k.type === 'shoot' ? 0.35 : 1);
       const yawErr = (Math.random() - 0.5) * err, elErr = (Math.random() - 0.5) * err * 0.7;
       let dir = f.clone().applyAxisAngle(UP, yawErr);
+      let guideTo = null;
       // PASSE INTELIGENTE: rasteiro procura o companheiro mais bem posicionado na direção em que você mira
       if (k.type === 'pass' && el < 0.1 && FC.getMates) {
         let best = null, bs = -1;
@@ -8828,6 +8884,7 @@ FC.Player = (() => {
           speed = Math.max(speed, clamp(6 + best.d2 * 0.72, 8, 21)) * (0.85 + p * 0.3);
           if (best.m.receive !== undefined) { best.m.receive = best.d2 / speed + 0.9; best.m.cd = 0; }
           if (best.m.onPass) best.m.onPass(best.d2 / speed + 0.9);
+          guideTo = best.m;
         }
       }
       if (k.type === 'shoot' && this.superShot > 0) { speed = Math.min(44, Math.max(speed, 20) * 1.5); this.superShot = 0; FC.UI.mini('SUPERCHUTE!', 1000); FC.juice && FC.juice('shot', 1); }
@@ -8846,6 +8903,7 @@ FC.Player = (() => {
       else if (k.chip) spin.addScaledVector(roll, -26);                                             // cavadinha: backspin forte
       else if (k.curve === 0 && p > 0.75) spin.addScaledVector(roll, 6 + Math.random() * 6);       // chute de peito de pé: leve topspin
       this.applyHit(ball, v, spin, p, false, k.type, k.chip ? 'chip' : undefined);
+      if (guideTo) { ball.setGuide(guideTo, 3); if (FC.onPassGuide) FC.onPassGuide(guideTo); }
     }
 
     applyHit(ball, v, spin, power, soft, type, tag) {
@@ -9011,6 +9069,7 @@ FC.Net = (() => {
       if (d.t === 'hello') emit('join', c.peer, d.profile, (msg) => send(c, msg));
       else if (d.t === 'st') emit('state', c.peer, d.s);
       else if (d.t === 'hit') emit('hit', c.peer, d.b, d.tag);
+      else if (d.t === 'pg') emit('pg', c.peer, d.g);
       else if (d.t === 'chat') emit('chat', c.peer, d.m);
       else if (d.t === 'pi') send(c, { t: 'po', ts: d.ts });                       // ping: responde na hora
       else if (d.t === 'call' || d.t === 'qc') { d.who = c.peer; emit(d.t, c.peer, d); }
@@ -9845,7 +9904,7 @@ FC.TeamAI = (() => {
   }
 
   // chute/passe do bot para um ponto
-  function kickTo(G, b, tgt, speed, lift, spinK) {
+  function kickTo(G, b, tgt, speed, lift, spinK, who) {
     if (b.windup) return;
     const type = lift > 3 || speed > 16 ? 'shoot' : 'pass', p = Math.min(1, speed / 28), D = FC.kickDelay(type, p);
     // arma a perna primeiro; a bola só sai quando o pé chega nela
@@ -9859,6 +9918,7 @@ FC.TeamAI = (() => {
       const spin = new V3(0, spinK || 0, 0).addScaledVector(new V3().crossVectors(new V3(0, 1, 0), d), lift > 2 ? -12 : speed / C.BALL_R * 0.5);
       b.hasBall = false; b.cd = 0.45;
       ball.hit(v, spin, b.id); FC.Audio.kick(Math.min(1, speed / 25));
+      if (who && ball.setGuide) ball.setGuide(who, dist / Math.max(speed, 6) + 1.4);
     });
   }
 
@@ -9913,7 +9973,7 @@ FC.TeamAI = (() => {
     const wantPass = best && (bestS > 1.6 || (pressure < 1.3 && bestS > -0.5)) && Math.random() < 0.55 + L.skill * 0.4;
     if (wantPass) {
       const sp = clamp(6 + best.dist * 0.75, 8, 20), lob = !laneClear(G, b.pos, best.lead, b.team) && best.dist > 9;
-      kickTo(G, b, best.lead, lob ? sp * 0.75 : sp, lob ? 6.5 : 0.6);
+      kickTo(G, b, best.lead, lob ? sp * 0.75 : sp, lob ? 6.5 : 0.6, 0, best.m.me ? G.me : best.m.o);
       if (best.m.me) { G.me.touchCD = 0; G.me.passTarget = best.dist / sp + 0.8; FC.UI.mini(`${b.name} tocou para você!`, 1100); }
       else { best.m.o.receive = best.dist / sp + 0.9; }
       return true;
@@ -9928,7 +9988,7 @@ FC.TeamAI = (() => {
     const b = h.obj, lead = G.me.pos.clone().addScaledVector(G.me.vel, 0.45);
     const dist = Math.hypot(lead.x - b.pos.x, lead.z - b.pos.z); if (dist < 1.5) return false;
     const sp = clamp(6 + dist * 0.75, 8, 21), lob = !laneClear(G, b.pos, lead, b.team) && dist > 8;
-    kickTo(G, b, lead, lob ? sp * 0.75 : sp, lob ? 6.5 : 0.6);
+    kickTo(G, b, lead, lob ? sp * 0.75 : sp, lob ? 6.5 : 0.6, 0, G.me);
     G.me.touchCD = 0; G.me.passTarget = dist / sp + 0.8;
     FC.UI.mini(`${b.name} ouviu e tocou para você!`, 1100);
     return true;
@@ -12536,7 +12596,10 @@ FC.UI = (() => {
     FC.Net.broadcast({ t: 'pl', id }); if (n) FC.UI.mini(`${n} saiu`);
   });
   FC.Net.on('state', (id, s) => { G.hostStates[id] = s; const r = G.remotes.get(id); if (r) r.setState(s); });
-  FC.Net.on('hit', (id, b, tag) => { if ((G.ignoreHits[id] || 0) > G.time) return; G.ball.applyState(b, false); if (tag) G.ball.shotTag = tag; G.ball.lastTouch = id; G.ball.frozen = false; });
+  // passe no pé vindo de um cliente: o host guia a bola até o companheiro
+  FC.Net.on('pg', (id, g) => { const T = g === 'host' ? G.me : G.remotes.get(g); if (T && G.ball.lastTouch === id) G.ball.setGuide(T, 3); });
+  FC.onPassGuide = m => { if (G.mode === 'client' && m && m.id) FC.Net.toHost({ t: 'pg', g: m.id }); };
+  FC.Net.on('hit', (id, b, tag) => { if ((G.ignoreHits[id] || 0) > G.time) return; G.ball.guide = null; G.ball.applyState(b, false); if (tag) G.ball.shotTag = tag; G.ball.lastTouch = id; G.ball.frozen = false; });
   // CLIENTE
   FC.Net.on('pj', d => { addRemote(d.id, d.profile, d.team); FC.UI.mini(`${d.profile.name} entrou`); });
   FC.Net.on('pl', d => { const n = nameOf(d.id); removeRemote(d.id); if (n) FC.UI.mini(`${n} saiu`); });
@@ -12920,7 +12983,7 @@ FC.UI = (() => {
   // companheiros de time (para o passe inteligente)
   FC.getMates = () => {
     const out = FC.TeamAI.bots.filter(b => b.team === G.team && !b.stun);
-    G.remotes.forEach(r => { if (r.team === G.team && r.state) out.push({ pos: r.pos, vel: new V3(r.state.v[0], 0, r.state.v[1]) }); });
+    G.remotes.forEach((r, id) => { if (r.team === G.team && r.state) out.push({ id, pos: r.pos, vel: new V3(r.state.v[0], 0, r.state.v[1]) }); });
     return out;
   };
   function playFrame(dt) {
