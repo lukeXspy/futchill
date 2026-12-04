@@ -728,7 +728,7 @@ FC.util = {
    Mostra a versão no menu e avisa quando existe uma versão
    mais nova publicada (lê version.json do site, sem cache).
    ========================================================= */
-FC.VERSION = { n: '5.7', build: '1796394997', date: '04/12/2026' };
+FC.VERSION = { n: '5.8', build: '1796396894', date: '04/12/2026' };
 FC.Version = (() => {
   const dev = FC.VERSION.build.indexOf('__') === 0;
   let shown = false;
@@ -7518,7 +7518,8 @@ FC.Avatar = (() => {
       // e "dança" com ela — o corpo acompanha cada toque em vez de ficar duro
       this._bm = (this._bm || 0) + (((a.ball && !a.gk && !this.celeb) ? 1 : 0) - (this._bm || 0)) * Math.min(1, dt * 7);
       this._sw = (this._sw || 0) + ((a.sway || 0) - (this._sw || 0)) * Math.min(1, dt * 14);
-      const bm = this._bm, sw = this._sw * bm;
+      const clipW = (this.m3d && this.m3d.ow) || 0;                        // animação de verdade tocando: ela manda no corpo
+      const bm = this._bm * (1 - 0.75 * clipW), sw = this._sw * bm;
       if (bm > 0.01 && !(X.flip !== null)) {
         const sOsc = Math.sin(ph) * runAmt;                                   // ombros balançam com a passada
         X.bx += bm * (0.13 + 0.08 * runAmt) + (this.leanF || 0) * -0.6 * bm;   // um pouco curvado sobre a bola, e mais peso ao acelerar
@@ -8486,6 +8487,19 @@ FC.Player = (() => {
           loose = amp * Math.pow(1 - stride, 1.7);
           target.addScaledVector(f, loose).addScaledVector(r, (this._touchSide || 1) * 0.05 * Math.min(1, hs / 5));
         }
+        // bola "grudada" no pé durante as animações de drible: o pé que está mais perto conduz a bola
+        if (this.fir && this.avatar.m3d && this.avatar.m3d.bones && (this.avatar.m3d.ow || 0) > 0.2) {
+          const B = this.avatar.m3d.bones, tl = B.ball_l, tr = B.ball_r;
+          if (tl && tr) {
+            const pl = tl.getWorldPosition(this._fl || (this._fl = new V3())), pr = tr.getWorldPosition(this._fr || (this._fr = new V3()));
+            const dl = Math.hypot(pl.x - target.x, pl.z - target.z), dr = Math.hypot(pr.x - target.x, pr.z - target.z);
+            const fp = dl < dr ? pl : pr, dd = Math.min(dl, dr);
+            if (dd < 0.7) {
+              const w = 0.45 * Math.min(1, this.avatar.m3d.ow) * (1 - dd / 0.7);
+              target.x += (fp.x + f.x * 0.13 - target.x) * w; target.z += (fp.z + f.z * 0.13 - target.z) * w;
+            }
+          }
+        }
         { // para a animação: de que lado a bola está (o corpo acompanha)
           const latB = (target.x - this.pos.x) * r.x + (target.z - this.pos.z) * r.z - 0.08;
           this.ballSway = clamp(latB / 0.42, -1, 1) * (this.fir ? 1 : 0.6) + (this.fir ? 0 : (this._touchSide || 0) * 0.3 * Math.min(1, hs / 5));
@@ -8626,7 +8640,7 @@ FC.Player = (() => {
         const sd = this.firSide || 1;
         this.fir = { kind, t: 0, d: 0.75, side: sd, f0: f.clone(), r0: r.clone(), turned: 0 };
         this.vel.multiplyScalar(0.35);
-        if (!this.firClip(sd > 0 ? 'cdR' : 'cdL', 1.75)) this.avatar.play('pass', 0.3);
+        this.avatar.play('pass', 0.28);
         FC.UI.mini('Giro de Cruyff!', 900);
       } else if (kind === 'paradinha') {
         // paradinha: pisa na bola, o marcador freia junto... e você arranca
@@ -8674,7 +8688,7 @@ FC.Player = (() => {
           else {
             const want = F.side * Math.PI * 0.55 * Math.min(1, (u - 0.3) / 0.6), step = want - F.turned;
             this.yaw -= step; F.turned = want;
-            if (!F.fooled) { F.fooled = true; if (this.onFool) this.onFool(0.85); if (!FC.Model.has(this.avatar, 'cdR')) this.avatar.play('dribble', 0.45, F.side); }
+            if (!F.fooled) { F.fooled = true; if (this.onFool) this.onFool(0.85); if (!this.firClip(F.side > 0 ? 'cutR' : 'cutL', 1.7)) this.avatar.play('dribble', 0.45, F.side); }
           }
           if (u > 0.8 && !F.kicked) { F.kicked = true; this.vel.addScaledVector(F.r0, F.side * 4.2); }
         }
@@ -8962,15 +8976,21 @@ FC.Player = (() => {
         const back = new V3(Math.sin(this.yaw) * Math.cos(this.pitch), -Math.sin(this.pitch), Math.cos(this.yaw) * Math.cos(this.pitch));
         // câmera de 3ª pessoa com um pouco de "atraso" (segue o corpo suave, sem tremer) e um pouco de lado
         const sh = new V3(Math.cos(this.yaw), 0, -Math.sin(this.yaw)).multiplyScalar(0.35);
-        const want = new V3(this.pos.x, this.pos.y + 1.7, this.pos.z).addScaledVector(back, 3.4 + Math.min(0.8, hs * 0.06)).add(sh);
+        // CÂMERA DE DRIBLE: no drible ela chega mais perto e mais baixa, e vira com um leve atraso (fica cinematográfico)
+        this._dc = lerp(this._dc || 0, (this.fir || (this.hasBall && this.finishT > 0.9)) ? 1 : 0, Math.min(1, dt * (this.fir ? 5 : 2.2)));
+        const dc = this._dc;
+        sh.multiplyScalar(1 + dc * 0.5);
+        const want = new V3(this.pos.x, this.pos.y + 1.7 - dc * 0.3, this.pos.z).addScaledVector(back, 3.4 + Math.min(0.8, hs * 0.06) - dc * 0.95).add(sh);
         want.y = Math.max(0.3, want.y + 0.4);
         if (!this._camP || this._camP.distanceTo(want) > 6) this._camP = want.clone();
         this._camP.lerp(want, Math.min(1, dt * 12));
         cam.position.copy(this._camP);
-        cam.rotation.set(this.pitch - 0.1, this.yaw, 0); this.camRoll = 0;
+        { let dy = this.yaw - (this._cy === undefined ? this.yaw : this._cy); while (dy > Math.PI) dy -= 2 * Math.PI; while (dy < -Math.PI) dy += 2 * Math.PI;
+          this._cy = this.yaw - dy * Math.exp(-dt * (this.fir ? 9 : 40)); }
+        cam.rotation.set(this.pitch - 0.1 + (this._dc || 0) * 0.06, this._cy, 0); this.camRoll = 0;
       }
       // FOV aumenta levemente na corrida
-      const fov = 78 + Math.min(1, hs / 7.4) * 6 + (this.burstT > 0 ? 3 : 0);
+      const fov = 78 + Math.min(1, hs / 7.4) * 6 + (this.burstT > 0 ? 3 : 0) - (this._dc || 0) * 5;
       if (Math.abs(cam.fov - fov) > 0.05) { cam.fov = lerp(cam.fov, fov, Math.min(1, dt * 4)); cam.updateProjectionMatrix(); }
     }
 
