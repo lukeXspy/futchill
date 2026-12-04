@@ -345,6 +345,7 @@ body.touchMode #tut{top:56px;z-index:6}
 #rkList{display:grid;gap:4px;margin-top:8px}.rkRow{display:flex;align-items:center;gap:10px;padding:7px 10px;border:1px solid var(--line);border-radius:10px}
 .rkRow.me{border-color:#facc15;background:rgba(250,204,21,.1)}.rkPos{width:30px;text-align:center}.rkRow small{opacity:.6}.rkVal{margin-left:auto;font-weight:800;color:#facc15}.rkMsg{opacity:.75;padding:8px}
 .cloudbtn{width:100%;margin-bottom:8px}
+#cloudModal .two{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}#cloudModal .field input{width:100%;box-sizing:border-box;min-width:0}#cloudModal .fbtns{flex-wrap:wrap}
 #saveModal{position:fixed;inset:0;z-index:31;display:grid;place-items:center;background:rgba(4,6,12,.65);backdrop-filter:blur(5px)}
 #saveModal .panel{width:min(520px,94vw)}#saveTx{width:100%;box-sizing:border-box;background:#0b1020;color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:8px;font:12px monospace;margin:8px 0}
 #saveModal .fbtns{display:flex;gap:8px}
@@ -727,7 +728,7 @@ FC.util = {
    Mostra a versão no menu e avisa quando existe uma versão
    mais nova publicada (lê version.json do site, sem cache).
    ========================================================= */
-FC.VERSION = { n: '5.7', build: '1796394767', date: '04/12/2026' };
+FC.VERSION = { n: '5.7', build: '1796394923', date: '04/12/2026' };
 FC.Version = (() => {
   const dev = FC.VERSION.build.indexOf('__') === 0;
   let shown = false;
