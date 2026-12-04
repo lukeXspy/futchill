@@ -325,7 +325,8 @@ body.replaying #touchUI{display:none}
 #touchUI[data-ctx=gk] .tb[data-a=chapa]{display:grid;right:176px;bottom:84px}
 #touchUI[data-ctx=gk] .tb[data-a=trivela]{display:grid;right:96px;bottom:82px}
 .tb.tog.on{background:rgba(163,230,53,.55);border-color:#a3e635}
-#tTop{position:absolute;top:10px;left:10px;display:flex;gap:6px;flex-wrap:wrap;width:140px}
+#tTop{position:absolute;top:10px;left:10px;display:flex;gap:6px;flex-wrap:wrap;width:180px}
+#tQC{position:absolute;top:58px;left:10px;display:grid;grid-template-columns:1fr 1fr;gap:6px;width:200px}#tQC .tt{width:auto;padding:0 10px;font-weight:900}
 .tt{pointer-events:auto;width:40px;height:40px;border-radius:12px;border:1px solid rgba(255,255,255,.3);background:rgba(10,16,30,.55);color:#fff;font:800 15px Barlow,system-ui,sans-serif;padding:0}
 .tt.down{background:rgba(255,200,80,.55)}
 #tRotate{display:none;position:absolute;inset:0;background:#05070d;color:#fff;font:700 20px Barlow,system-ui,sans-serif;place-items:center;text-align:center;padding:20px;z-index:2}
@@ -650,6 +651,15 @@ FC.HAIR_STYLES = [
 FC.kickDelay = (type, p) => type === 'shoot' ? 0.15 + 0.07 * (p === undefined ? 0.5 : p) : 0.12;
 // ações adiadas no tempo do jogo (ex.: a bola só sai quando o pé chega nela)
 FC._defer = []; FC.defer = (t, fn) => FC._defer.push({ t, fn });
+// efeito das defesas do goleiro (espalmada, pé, soco): anel, faíscas, "uhh" e câmera lenta curtinha
+FC.saveFx = (kind, p, G) => {
+  const T = { parry: ['ESPALMOU!', '#60a5fa'], foot: ['DEFESA COM O PÉ!', '#22c55e'], punch: ['SOCO NA BOLA!', '#f97316'] }[kind];
+  if (!T) return;
+  if (FC.FX) { FC.FX.ring({ x: p.x, y: p.y, z: p.z }, T[1], 1.6, 0.35, null, 0.75); FC.FX.burst({ x: p.x, y: p.y, z: p.z }, 22, ['#ffffff', T[1]], 4, 1.5, 0.09, 0.5, 6, 0); }
+  FC.UI.mini(T[0], 1300); FC.Audio.kick && FC.Audio.kick(0.6);
+  if (G && G.world && FC.Audio.uh) FC.Audio.uh(G.world.map.id);
+  if (G && G.mode === 'solo') G.slowT = Math.max(G.slowT || 0, 0.35);
+};
 FC.FACE_STYLES = [
   { id: 'clean', label: 'Liso' },
   { id: 'goatee', label: 'Cavanhaque' },
@@ -705,7 +715,7 @@ FC.util = {
    Mostra a versão no menu e avisa quando existe uma versão
    mais nova publicada (lê version.json do site, sem cache).
    ========================================================= */
-FC.VERSION = { n: '5.1', build: '1796381137', date: '04/12/2026' };
+FC.VERSION = { n: '5.2', build: '1796382176', date: '04/12/2026' };
 FC.Version = (() => {
   const dev = FC.VERSION.build.indexOf('__') === 0;
   let shown = false;
@@ -7302,9 +7312,28 @@ FC.Avatar = (() => {
     actState() { const a = this.act; return a ? [ACT_IDS.indexOf(a.n), Math.round(a.t * 100) / 100, Math.round(a.p * 100) / 100, a.s] : [-1, 0, 0, 1]; }
     setActState(x) { if (!x || x[0] < 0) { this.act = null; this.kickT = 0; return; } const n = ACT_IDS[x[0]]; this.act = { n, t: x[1], d: ACT_DUR[n], p: x[2], s: x[3] }; this.kickT = LEG_ACT[n] ? Math.max(0.0001, x[1]) : 0; }
 
+    // balão de fala em cima do jogador (comandos rápidos: "Passa!", "Chuta!"...)
+    say(text, color) {
+      if (!this.bubble) {
+        const c = document.createElement('canvas'); c.width = 256; c.height = 96;
+        const t = new THREE.CanvasTexture(c);
+        const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthTest: false }));
+        sp.scale.set(1.05, 0.39, 1); sp.position.y = 2.55; sp.renderOrder = 10; this.root.add(sp);
+        this.bubble = { sp, c, t, life: 0 };
+      }
+      const B = this.bubble, g = B.c.getContext('2d');
+      g.clearRect(0, 0, 256, 96);
+      g.fillStyle = 'rgba(10,14,24,0.88)'; g.strokeStyle = color || '#facc15'; g.lineWidth = 6;
+      g.beginPath(); g.moveTo(24, 6); g.lineTo(232, 6); g.quadraticCurveTo(250, 6, 250, 24); g.lineTo(250, 58); g.quadraticCurveTo(250, 76, 232, 76); g.lineTo(140, 76); g.lineTo(128, 92); g.lineTo(116, 76);
+      g.lineTo(24, 76); g.quadraticCurveTo(6, 76, 6, 58); g.lineTo(6, 24); g.quadraticCurveTo(6, 6, 24, 6); g.closePath(); g.fill(); g.stroke();
+      g.fillStyle = '#fff'; g.font = '900 38px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 128, 42);
+      B.t.needsUpdate = true; B.life = 2.2; B.sp.visible = true; B.sp.material.opacity = 1;
+    }
+
     /* a: { speed, charge(0..1), slide(bool), air(bool), dribble(bool), pitch } */
     animate(dt, a) {
       this.lastA = a;
+      if (this.bubble && this.bubble.life > 0) { const B = this.bubble; B.life -= dt; B.sp.material.opacity = Math.min(1, B.life / 0.4); B.sp.position.y = 2.55 + Math.max(0, 2.2 - B.life - 1.9) * 0; if (B.life <= 0) B.sp.visible = false; }
       if (this.tag && FC.camera) { const c = FC.camera.position, r = this.root.position; this.tag.visible = Math.hypot(c.x - r.x, c.z - r.z) > 3.4; }   // nome some de perto: não tapa a visão
       this.bodyDynamics(dt, a);
       this.footFx(dt, a);
@@ -7896,7 +7925,7 @@ FC.Input = (() => {
       sprint: k('ShiftLeft') || k('ShiftRight'),
       shoot: mouse.l || mouse.tl || k('KeyJ'), pass: mouse.r || mouse.tr || k('KeyK'),
       chapa: k('KeyQ'), trivela: k('KeyE'),
-      jump: k('Space'), slide: k('KeyC'), dribble: k('KeyF'), cam: k('KeyV'), firula: k('KeyR') || k('KeyX'), guard: k('KeyZ') || k('ControlLeft'), call: k('KeyT'),
+      jump: k('Space'), slide: k('KeyC'), dribble: k('KeyF'), cam: k('KeyV'), firula: k('KeyR') || k('KeyX'), guard: k('KeyZ') || k('ControlLeft'), call: k('KeyT'), qc1: k('Digit4') || k('Numpad4'), qc2: k('Digit5') || k('Numpad5'), qc3: k('Digit6') || k('Numpad6'), qc4: k('Digit7') || k('Numpad7'),
       reset: k('KeyB'), score: k('Tab'), music: k('KeyM'), pause: k('Escape') || k('KeyP'),
       enter: k('Enter') || k('NumpadEnter'),
       item1: k('Digit1') || k('Numpad1') || k('KeyG'), item2: k('Digit2') || k('Numpad2') || k('KeyH'), item3: k('Digit3') || k('Numpad3'),
@@ -7944,9 +7973,10 @@ FC.Input = (() => {
     if (FC.Touch && enabled) FC.Touch.apply(a, dt, settings.sens);
     // bordas (apertou neste quadro)
     a.pressed = {};
-    for (const n of ['jump', 'slide', 'dribble', 'firula', 'sprint', 'call', 'cam', 'reset', 'music', 'pause', 'shoot', 'pass', 'item1', 'item2', 'item3', 'chapa', 'trivela', 'enter']) {
+    for (const n of ['jump', 'slide', 'dribble', 'firula', 'sprint', 'call', 'cam', 'reset', 'music', 'pause', 'shoot', 'pass', 'item1', 'item2', 'item3', 'chapa', 'trivela', 'enter', 'qc1', 'qc2', 'qc3', 'qc4']) {
       a.pressed[n] = a[n] && !prev[n]; a.released = a.released || {}; a.released[n] = !a[n] && prev[n]; prev[n] = a[n];
     }
+    if (FC.Touch && FC.Touch.qc) { const q = FC.Touch.qc(); if (q) a.pressed['qc' + q] = true; }
     if (!enabled) { a.moveX = a.moveY = a.lookDX = a.lookDY = 0; }
     return a;
   }
@@ -8076,6 +8106,7 @@ FC.Player = (() => {
           else if (hSpeed > 4.2) { const cos = (wish.x * this.vel.x + wish.z * this.vel.z) / (wl * hSpeed); accMul *= cos < -0.2 ? 0.6 : cos < 0.55 ? 0.78 : 1; }
           if (this.guard) accMul = 1.6;   // na defesa o pé é leve: muda de direção rápido
         }
+        if (this.missT > 0) { this.missT -= dt; accMul *= 0.3; }
         const acc = C.ACCEL * accMul * surf.grip * grip * (this.onGround ? 1 : (this.jetT > 0 ? 0.6 : 0.25)) * dt;
         if (this.slipT > 0 && this.onGround) { this.yaw += Math.sin(this.time * 9) * 1.4 * dt; }
         const dvx = wish.x * target - this.vel.x, dvz = wish.z * target - this.vel.z, dl = Math.hypot(dvx, dvz);
@@ -8086,7 +8117,7 @@ FC.Player = (() => {
         } else if (inp.pressed.slide && this.onGround && hSpeed <= 2.2 && !this.hasBall) {
           // BOTE: parado ou andando devagar, estica a perna para frente e tenta tirar a bola
           if (this.tackleCD > 0) FC.UI.mini('Bote recarregando…', 500);
-          else { this.tackleCD = 1.0; this.poke = 0.28; this.vel.addScaledVector(f, 5.2); this.cancelCharge(); this.avatar.play('pass', 0.55); FC.Audio.whoosh(); }
+          else { this.tackleCD = 1.0; this.poke = 0.3; this.pokeT0 = this.time; this.vel.addScaledVector(f, 6.0); this.cancelCharge(); this.avatar.play('pass', 0.55); FC.Audio.whoosh(); }
         }
       }
       // dash lateral na postura de defesa (pulo vira um passo rápido)
@@ -8256,14 +8287,20 @@ FC.Player = (() => {
         if (dist < 2.8 && footY < 0.8) { this.hasBall = true; this.sendT = 0; this.ballTarget = null; }
       }
       // bote acertou a bola: rouba (se alguém estava com ela) e domina
-      if (this.poke > 0 && dist < 1.55 && footY < 0.8 && !this.hasBall) {
+      // BOTE errado: passou do tempo sem pegar a bola -> desequilibra um instante (risco x recompensa)
+      if (this.pokeT0 !== null && this.pokeT0 !== undefined && this.poke <= 0 && !this.hasBall) {
+        this.pokeT0 = null; this.missT = 0.5; this.vel.multiplyScalar(0.35); FC.UI.mini('Errou o bote!', 700);
+      }
+      if (this.poke > 0 && dist < 1.7 && footY < 0.8 && !this.hasBall) {
         const ahead = (rel.x * f.x + rel.z * f.z) / Math.max(0.01, dist);
-        if (ahead > 0.35) {
-          this.poke = 0;
+        if (ahead > 0.3) {
+          const perfect = this.time - (this.pokeT0 || 0) < 0.14;   // pegou logo no começo do bote = desarme perfeito
+          this.poke = 0; this.pokeT0 = null;
+          if (FC.FX) { FC.FX.ring({ x: ball.pos.x, y: 0.07, z: ball.pos.z }, perfect ? '#facc15' : '#ffffff', perfect ? 1.8 : 1.1, 0.35, null, 0.6); FC.FX.burst({ x: ball.pos.x, y: 0.2, z: ball.pos.z }, perfect ? 18 : 8, ['#ffffff', '#facc15'], 3, 1.2, 0.08, 0.45, 6, 0); }
           const stole = this.onSteal ? this.onSteal(ball) : false;
           ball.vel.set(this.vel.x * 0.5, 0, this.vel.z * 0.5); ball.lastTouch = 'me';
           this.hasBall = true; this.touchCD = 0; this.ballTarget = null; this.sendT = 0;
-          FC.Audio.touch(); FC.UI.mini(stole ? 'Bote certeiro! Roubou a bola' : 'Bote!', 1000);
+          FC.Audio.touch(); FC.UI.mini(perfect && stole ? 'DESARME PERFEITO!' : stole ? 'Bote certeiro! Roubou a bola' : 'Bote!', 1000);
           if (this.onHit) this.onHit(ball, true);
           return;
         }
@@ -8287,10 +8324,10 @@ FC.Player = (() => {
         if (off > 1.3 || footY > 0.9 || this.slideT > 0 || this.contest > 0.25) {
           this.hasBall = false; this.touchCD = this.contest > 0.25 ? 0.7 : 0.25; this.contest = 0;
         }
-      } else if (!this.pendingKick && this.touchCD <= 0 && footY < (this.passTarget > 0 ? 0.95 : this.guard ? 1.0 : 0.6) && myBallDist < C.PLAYER_R + R + (this.passTarget > 0 ? 0.7 : this.guard ? 0.75 : 0.45) && this.slideT <= 0) {
+      } else if (!this.pendingKick && this.touchCD <= 0 && footY < (this.passTarget > 0 ? 0.95 : this.guard ? 1.1 : 0.6) && myBallDist < C.PLAYER_R + R + (this.passTarget > 0 ? 0.7 : this.guard ? 0.95 : 0.45) && this.slideT <= 0) {
         // domina: só se a bola não vier rápida demais (passe do goleiro: domínio facilitado)
         const rv = Math.hypot(ball.vel.x - this.vel.x, ball.vel.z - this.vel.z);
-        const lim = (this.passTarget > 0 ? 22 : 11) + (inp.dribble ? 4 : 0) + (this.guard ? 8 : 0);   // de postura corta até bola forte
+        const lim = (this.passTarget > 0 ? 22 : 11) + (inp.dribble ? 4 : 0) + (this.guard ? 12 : 0);   // de postura corta até bola forte
         if (rv >= lim && rv < lim + 12 && this.touchCD <= 0) {
           // DOMÍNIO: bola forte demais para grudar -> amortece no pé (primeiro toque) e domina logo depois
           const k2 = clamp((rv - lim) / 12, 0, 1);
@@ -8299,7 +8336,9 @@ FC.Player = (() => {
           if (this.onHit) this.onHit(ball);
         } else
         if (rv < lim) {
-          if (this.passTarget > 0) { ball.vel.y = 0; this.passTarget = 0; FC.UI.mini('Dominou!', 900); } this.hasBall = true; FC.Audio.touch(); this.sendT = 0; this.ballTarget = null; }
+          if (this.passTarget > 0) { ball.vel.y = 0; this.passTarget = 0; FC.UI.mini('Dominou!', 900); }
+          else if (this.guard && rv > 9 && ball.lastTouch !== 'me') { FC.UI.mini('Cortou o passe!', 900); if (FC.FX) FC.FX.ring({ x: ball.pos.x, y: 0.07, z: ball.pos.z }, '#60a5fa', 1.3, 0.35, null, 0.6); }
+          this.hasBall = true; FC.Audio.touch(); this.sendT = 0; this.ballTarget = null; }
       }
       if (this.hasBall) {
         // ponto na frente da chuteira: mais à frente correndo, colado segurando F
@@ -8359,8 +8398,18 @@ FC.Player = (() => {
           this.applyHit(ball, v, new V3(), 0.12, true);
           return;
         }
-        // mola firme: a bola alcança o ponto rápido e anda junto com você
-        const k = 1 - Math.exp(-dt * 28);
+        // CONDUÇÃO SOLTA: a cada passada um toque leva a bola um pouco à frente, ela rola e você alcança
+        // (não fica "colada" no pé — mais bonito e mais parecido com futebol de verdade)
+        let loose = 0;
+        if (!this.fir && !inp.dribble && !this.guard && hs > 2.2 && !this.isKeeper) {
+          const ph = this.avatar.phase / (Math.PI * 2), n = Math.floor(ph), stride = ph - n;
+          if (n !== this._touchN) { this._touchN = n; this._touchSide = -(this._touchSide || 1); if (hs > 3.5 && Math.random() < 0.6) FC.Audio.touch(); }
+          const amp = 0.18 + 0.42 * Math.min(1, (hs - 2.2) / 5);
+          loose = amp * Math.pow(1 - stride, 1.7);
+          target.addScaledVector(f, loose).addScaledVector(r, (this._touchSide || 1) * 0.05 * Math.min(1, hs / 5));
+        }
+        // mola: firme quando está colado; mais macia na condução solta (a bola "rola" até o ponto)
+        const k = 1 - Math.exp(-dt * (this.fir ? 30 : 28 - 13 * Math.min(1, loose * 4)));
         ball.pos.x += (target.x - ball.pos.x) * k; ball.pos.z += (target.z - ball.pos.z) * k;
         ball.pos.y = Math.max(R, ball.pos.y + (R - ball.pos.y) * k);
         ball.vel.set(this.vel.x, 0, this.vel.z);
@@ -8385,7 +8434,7 @@ FC.Player = (() => {
     /* ---------- FIRULAS (dribles de rua) ---------- */
     startFirula(ball, f, r, inp, hs) {
       const foe = this.nearFoe !== undefined ? this.nearFoe : 99;
-      this.firulaCD = 0.85; this.dodgeT = 0.45; this.firulaN = (this.firulaN || 0) + 1;
+      this.firulaCD = 0.55; this.dodgeT = 0.45; this.firulaN = (this.firulaN || 0) + 1;
       this.ole = { t: 0, near: foe < 2.8, d0: foe };
       let kind;
       const manual = Math.abs(inp.moveX) > 0.4 || inp.moveY < -0.4;   // com A/D ou S você escolhe o drible
@@ -8572,7 +8621,19 @@ FC.Player = (() => {
       if (hands.distanceTo(ball.pos) > reach && !low) return false;
       const sp = ball.vel.length();
       if (this.onSteal) this.onSteal(ball);
-      if (sp < 30) {
+      const relY = ball.pos.y - this.pos.y, G = FC.game;
+      // DEFESA COM O PÉ / SOCO / ESPALMADA para as bolas mais difíceis
+      if (low && sp > 16 && !this.diveT) {
+        const out = new V3().copy(f).multiplyScalar(8 + sp * 0.2).addScaledVector(r, (Math.random() < 0.5 ? -1 : 1) * 4); out.y = 1.4;
+        this.applyHit(ball, out, new V3(), 0.6); this.gkCD = 0.5; this.avatar.play('shoot', 0.5);
+        FC.saveFx('foot', ball.pos, G); if (FC.Progress) FC.Progress.ev('save'); return true;
+      }
+      if (relY > 1.85 && sp > 16) {
+        const out = new V3().copy(f).multiplyScalar(9 + sp * 0.2); out.y = 6.5 + sp * 0.1;
+        this.applyHit(ball, out, new V3(), 0.6); this.gkCD = 0.5; this.avatar.play('header', 0.6);
+        FC.saveFx('punch', ball.pos, G); if (FC.Progress) FC.Progress.ev('save'); return true;
+      }
+      if (sp < 26) {
         this.gkHold = true; this.gkHoldT = 6; this.hasBall = false; this.diveT = 0; this.cancelCharge();
         FC.Audio.touch(); FC.UI.mini('Defesa! Clique esq. = chutão · clique dir. = reposição com a mão', 2200); if (FC.Progress && sp > 6) FC.Progress.ev('save'); if (FC.Commentary && sp > 9) FC.Commentary.say('save');
         FC.Input.rumble(0.4, 120);
@@ -8580,7 +8641,7 @@ FC.Player = (() => {
         const out = new V3().copy(f).multiplyScalar(-(2 + sp * 0.1)).add(new V3(0, 2 + sp * 0.1, 0)).addScaledVector(r, (Math.random() < 0.5 ? -1 : 1) * (3 + sp * 0.2));
         out.multiplyScalar(-1); out.y = Math.abs(out.y);
         this.applyHit(ball, out, new V3(), 0.6); this.gkCD = 0.5;
-        FC.UI.mini('Espalmou!', 1000);
+        FC.saveFx('parry', ball.pos, G); if (FC.Progress) FC.Progress.ev('save');
       }
       return true;
     }
@@ -8878,6 +8939,8 @@ FC.Net = (() => {
       else if (d.t === 'st') emit('state', c.peer, d.s);
       else if (d.t === 'hit') emit('hit', c.peer, d.b, d.tag);
       else if (d.t === 'chat') emit('chat', c.peer, d.m);
+      else if (d.t === 'pi') send(c, { t: 'po', ts: d.ts });                       // ping: responde na hora
+      else if (d.t === 'call' || d.t === 'qc') { d.who = c.peer; emit(d.t, c.peer, d); }
       else if (d.t === 'cx') { d.from = c.peer; emit('cx', c.peer, d); }
       else if (d.t === 'tk') { d.from = c.peer; emit('tk', c.peer, d); }
       else if (d.t === 'cel') { d.who = c.peer; emit('cel', c.peer, d); }
@@ -10166,6 +10229,19 @@ FC.Keepers = (() => {
       const chance = this.L.save * (1 - 0.45 * side - high) * (sp > 24 ? 0.8 : 1);
       if (!low && Math.random() > chance) { this.cd = 0.45; return; } // não alcançou
       if (low && sp > 18 && Math.random() > this.L.save) { this.cd = 0.45; return; }
+      const rel = bp.y - this.pos.y;
+      // DEFESA COM O PÉ: bola rasteira e forte perto do corpo
+      if (low && sp > 15) {
+        const out = new V3(-this.side * (6 + sp * 0.2), 1.2, Math.sign(bp.z - this.pos.z || 1) * (4 + sp * 0.15));
+        ball.hit(out, new V3(), this.id); this.cd = 0.6; this.av.play && this.av.play('shoot', 0.5);
+        FC.saveFx('foot', bp, G); FC.Commentary.say('save'); return;
+      }
+      // SOCO: bola alta e forte -> soca para longe (para cima e para fora)
+      if (rel > 1.85 && sp > 15) {
+        const out = new V3(-this.side * (8 + sp * 0.25), 6 + sp * 0.1, Math.sign(bp.z - this.pos.z || 1) * 2.5);
+        ball.hit(out, new V3(), this.id); this.cd = 0.6; this.av.play && this.av.play('header', 0.6);
+        FC.saveFx('punch', bp, G); FC.Commentary.say('save'); return;
+      }
       if (sp < this.L.catchV * (this.diveT > 0 ? 0.85 : 1)) {
         this.hold = true; this.holdT = rand(1.0, 1.8); this.diveT = 0; this.vel.set(0, 0, 0);
         FC.Audio.touch(); FC.UI.mini(`Defesa de ${this.name}!`, 1200); if (sp > 9) FC.Commentary.say('save'); if (sp > 14) FC.Audio.uh(G.world.map.id);
@@ -10176,7 +10252,7 @@ FC.Keepers = (() => {
         // espalma para fora (para o lado e para longe do gol)
         const out = new V3(-this.side * (3 + sp * 0.15), 2 + sp * 0.12, Math.sign(bp.z - this.pos.z || 1) * (3 + sp * 0.25));
         ball.hit(out, new V3(), this.id); this.cd = 0.6;
-        FC.Audio.kick(0.6); FC.UI.mini(`${this.name} espalmou!`, 1200); FC.Commentary.say('save'); FC.Audio.uh(G.world.map.id);
+        FC.saveFx('parry', bp, G); FC.Commentary.say('save');
       }
     }
 
@@ -11171,6 +11247,9 @@ FC.Progress = (() => {
   p = Object.assign({ xp: 0, level: 1, stats: {}, ach: {}, daily: {} }, p);
   p.stats = Object.assign({}, STATS0, p.stats);
   p.daily = Object.assign({ date: '', missions: [], streak: 0, last: '', claimed: '' }, p.daily);
+  // divisões da ranqueada (por pontos de ranking)
+  const RANKS = [[0, 'Bronze'], [100, 'Prata'], [250, 'Ouro'], [450, 'Platina'], [700, 'Diamante'], [1000, 'Lenda']];
+  function rankName(rp) { let n = RANKS[0][1]; for (const [m, t] of RANKS) if ((rp || 0) >= m) n = t; return n; }
   const save = () => store.set('fc_prog', p);
 
   const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
@@ -11270,7 +11349,14 @@ FC.Progress = (() => {
       case 'match': {
         s.matches++; bumpMission('play3');
         if (d.caos) bumpMission('caos2');
-        if (d.online) bumpMission('online1');
+        if (d.online) {
+          bumpMission('online1');
+          // RANQUEADA: só partidas online contra gente de verdade valem pontos de ranking (PR)
+          const before = s.rp || 0, gd = (d.scored || 0) - (d.conceded || 0);
+          const delta = d.result === 'win' ? 25 + Math.min(10, Math.max(0, gd - 1) * 5) : d.result === 'draw' ? 5 : -10;
+          s.rp = Math.max(0, before + delta); s.onlineWins = (s.onlineWins || 0) + (d.result === 'win' ? 1 : 0);
+          setTimeout(() => FC.UI.toast('Ranqueada', `${delta >= 0 ? '+' : ''}${delta} PR · total ${s.rp} PR (${rankName(s.rp)})`, 2600), 1800);
+        }
         if (d.result === 'win') {
           s.wins++; gainXP(XP.win, 'vitória'); bumpMission('win1'); bumpMission('win3');
           if (d.level === 'dificil') { s.hardWins++; bumpMission('hard1'); }
@@ -11414,7 +11500,7 @@ FC.Progress = (() => {
   return {
     init, ev, newSession, dailyCheck, renderCard, summaryHTML, banner,
     get level() { return p.level; }, get session() { return sess; },
-    _p: () => p, _reset: () => { localStorage.removeItem('fc_prog'); }
+    rankName, _p: () => p, _reset: () => { localStorage.removeItem('fc_prog'); }
   };
 })();
 
@@ -11506,7 +11592,7 @@ FC.Cloud = (() => {
     try {
       const p = FC.Progress && FC.Progress._p ? FC.Progress._p() : { level: 1, xp: 0, stats: {} }, s = p.stats || {};
       const clamp = (v, m) => Math.max(0, Math.min(m, Math.floor(v || 0)));
-      const row = { id: auth.id, name: auth.name, level: clamp(p.level, 999) || 1, xp: clamp(p.xp, 1e8), wins: clamp(s.wins, 1e6), goals: clamp(s.goals, 1e7), oles: clamp(s.oles, 1e7), matches: clamp(s.matches, 1e6), updated_at: new Date().toISOString() };
+      const row = { id: auth.id, name: auth.name, level: clamp(p.level, 999) || 1, xp: clamp(p.xp, 1e8), wins: clamp(s.wins, 1e6), goals: clamp(s.goals, 1e7), oles: clamp(s.oles, 1e7), matches: clamp(s.matches, 1e6), rp: clamp(s.rp, 100000), updated_at: new Date().toISOString() };
       await api('/rest/v1/profiles?on_conflict=id', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify(row) });
       await api('/rest/v1/saves?on_conflict=id', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify({ id: auth.id, data: localData(), updated_at: new Date().toISOString() }) });
     } catch (e) { console.warn('nuvem', e); }
@@ -11514,17 +11600,17 @@ FC.Cloud = (() => {
   }
 
   // ---- ranking ----
-  const BOARDS = [['wins', 'Vitórias'], ['goals', 'Gols'], ['oles', 'Olés'], ['level', 'Nível']];
-  let board = 'wins';
+  const BOARDS = [['rp', 'Ranqueada'], ['wins', 'Vitórias'], ['goals', 'Gols'], ['oles', 'Olés'], ['level', 'Nível']];
+  let board = 'rp';
   async function loadBoard() {
     const el = $('rkList'); if (!el) return;
     el.innerHTML = '<div class="rkMsg">Carregando...</div>';
     try {
       const order = board === 'level' ? 'level.desc,xp.desc' : board + '.desc,level.desc';
-      const rows = await api('/rest/v1/profiles?select=name,level,wins,goals,oles,matches&order=' + order + '&limit=30', {}, false);
+      const rows = await api('/rest/v1/profiles?select=name,level,wins,goals,oles,matches,rp&order=' + order + '&limit=30', {}, false);
       if (!rows || !rows.length) { el.innerHTML = '<div class="rkMsg">Ninguém no ranking ainda. Jogue uma partida e seja o primeiro!</div>'; return; }
       const me = auth && auth.name && auth.name.toLowerCase();
-      el.innerHTML = rows.map((r, i) => `<div class="rkRow ${me && r.name.toLowerCase() === me ? 'me' : ''}"><span class="rkPos">${i < 3 ? ['🥇', '🥈', '🥉'][i] : (i + 1) + 'º'}</span><b>${esc(r.name)}</b><small>Nv ${r.level}</small><span class="rkVal">${board === 'level' ? 'Nv ' + r.level : r[board]}</span></div>`).join('');
+      el.innerHTML = rows.map((r, i) => `<div class="rkRow ${me && r.name.toLowerCase() === me ? 'me' : ''}"><span class="rkPos">${i < 3 ? ['🥇', '🥈', '🥉'][i] : (i + 1) + 'º'}</span><b>${esc(r.name)}</b><small>Nv ${r.level}</small><span class="rkVal">${board === 'level' ? 'Nv ' + r.level : board === 'rp' ? (r.rp || 0) + ' PR · ' + (FC.Progress.rankName ? FC.Progress.rankName(r.rp) : '') : r[board]}</span></div>`).join('');
     } catch (e) { el.innerHTML = '<div class="rkMsg">Sem conexão com o ranking agora.</div>'; }
   }
 
@@ -11593,8 +11679,9 @@ FC.Touch = (() => {
   ];
   const TOP = [
     { a: 'pause', t: '❚❚' }, { a: 'reset', t: '⚽' },
-    { a: 'item1', t: '1' }, { a: 'item2', t: '2' }, { a: 'item3', t: '3' }
+    { a: 'item1', t: '1' }, { a: 'item2', t: '2' }, { a: 'item3', t: '3' }, { a: 'qcOpen', t: '💬' }
   ];
+  let qcPick = 0;
   let sprintOn = false;
 
   function build() {
@@ -11604,6 +11691,7 @@ FC.Touch = (() => {
       <div id="tRight"></div>
       <div id="tBtns">${BTNS.map(b => `<button class="tb ${b.c}" data-a="${b.a}">${b.t}</button>`).join('')}</div>
       <div id="tTop">${TOP.map(b => `<button class="tt" data-a="${b.a}">${b.t}</button>`).join('')}</div>
+      <div id="tQC" class="hidden"><button class="tt" data-a="qc1">PASSA!</button><button class="tt" data-a="qc2">CHUTA!</button><button class="tt" data-a="qc3">VOLTA!</button><button class="tt" data-a="qc4">BOA!</button></div>
       <div id="tRotate">Vire o celular de lado para jogar 📱↻</div>`;
     document.body.appendChild(root);
     const opt = { passive: false };
@@ -11624,6 +11712,8 @@ FC.Touch = (() => {
       if (b) {
         const a = b.dataset.a;
         if (a === 'sprint') { sprintOn = !sprintOn; b.classList.toggle('on', sprintOn); continue; }
+        if (a === 'qcOpen') { document.getElementById('tQC').classList.toggle('hidden'); continue; }
+        if (/^qc[1-4]$/.test(a)) { qcPick = +a[2]; document.getElementById('tQC').classList.add('hidden'); continue; }
         st.held[a] = true; st.tap[a] = true; btnTouch.set(t.identifier, { a, el: b }); b.classList.add('down');
         if (navigator.vibrate) try { navigator.vibrate(8); } catch (err) { }
         continue;
@@ -11706,7 +11796,7 @@ FC.Touch = (() => {
   }
   function keeper(on) { if (gkMode === on) return; gkMode = on; ctxNow = null; ctx(on ? 'gk' : 'noball'); }
 
-  return { active: isTouch, apply, show, keeper, ctx, get visible() { return visible; } };
+  return { active: isTouch, apply, show, keeper, ctx, qc: () => { const q = qcPick; qcPick = 0; return q; }, get visible() { return visible; } };
 })();
 
 </script>
@@ -11949,7 +12039,7 @@ FC.UI = (() => {
     if (FC.Touch && FC.Touch.active && !pad) { $('hint').innerHTML = '<b>Celular:</b> dedo na esquerda anda · arraste na direita para olhar · segure CHUTE e solte · empurre o analógico até o fim para correr'; return; }
     $('hint').innerHTML = pad
       ? '<b>Controle:</b> D-pad equipa item, RT usa · RT chute · LT passe · LB chapa · RB trivela · X drible · R3 firula · LB segurado: defesa · B carrinho/bote · A pulo · Start pausa'
-      : '<b>1 / 2</b> equipa item, clique usa · <b>Mouse:</b> esq. chute (bola alta perto = <b>BICICLETA</b>) · dir. passe (segure) · <b>Q</b> chapéu/chapa · <b>E</b> trivela · <b>F</b> drible (segurando o chute: cavadinha) · <b>R</b> DRIBLE automático: caneta, meia-lua, pedalada, finta, giro, elástico (com A/D ou S você escolhe) · <b>Z</b> com a bola: ginga · <b>C</b> carrinho (parado: bote) · <b>Z</b> defesa (+Espaço: dash) · <b>T</b> pede a bola · <b>Shift</b> corre (fôlego infinito) · <b>B</b> buscar bola · <b>←→</b> girar · <b>Esc</b> pausa';
+      : '<b>1 / 2</b> equipa item, clique usa · <b>Mouse:</b> esq. chute (bola alta perto = <b>BICICLETA</b>) · dir. passe (segure) · <b>Q</b> chapéu/chapa · <b>E</b> trivela · <b>F</b> drible (segurando o chute: cavadinha) · <b>R</b> DRIBLE automático: caneta, meia-lua, pedalada, finta, giro, elástico (com A/D ou S você escolhe) · <b>Z</b> com a bola: ginga · <b>C</b> carrinho (parado: bote) · <b>Z</b> defesa (+Espaço: dash) · <b>T</b> pede a bola · <b>4 5 6 7</b> Passa! Chuta! Volta! Boa! · <b>Shift</b> corre (fôlego infinito) · <b>B</b> buscar bola · <b>←→</b> girar · <b>Esc</b> pausa';
   }
   function padIndicator(on, name) { $('pad').classList.toggle('hidden', !on); if (on) $('pad').textContent = 'Controle conectado'; hint(on); }
   function board(show, rows) {
@@ -12263,6 +12353,17 @@ FC.UI = (() => {
     msg.t = 'cel'; msg.who = myKey();
     if (G.mode === 'host') FC.Net.broadcast(msg); else if (G.mode === 'client') FC.Net.toHost(msg);
   }
+  const QC = [null, ['PASSA!', '#facc15'], ['CHUTA!', '#f97316'], ['VOLTA!', '#60a5fa'], ['BOA!', '#22c55e']];
+  function showQC(av, i, mine, name, sameTeam) {
+    if (!av || !QC[i]) return;
+    av.say(QC[i][0], QC[i][1]); FC.Audio.ui && FC.Audio.ui();
+    if (!mine && sameTeam) FC.UI.mini(`${name || 'Companheiro'}: ${QC[i][0]}`, 1300);
+  }
+  FC.Net.on('qc', (a, b) => {
+    const d = b || a; if (G.mode === 'host' && b) FC.Net.broadcast(d, a);
+    if (d.who === myKey()) return;
+    const r = G.remotes.get(d.who); showQC(r && r.avatar, d.i, false, d.name, d.team === G.team);
+  });
   FC.Net.on('call', (a, b) => {
     const d = b || a; if (G.mode === 'host' && b) FC.Net.broadcast(d, a);
     if (d.team === G.team && d.who !== myKey()) { FC.UI.mini(`${d.name || 'Um amigo'} está pedindo a bola!`, 1300); const r = G.remotes.get(d.who); if (r) r.avatar.callT = 0.8; }
@@ -12304,7 +12405,7 @@ FC.UI = (() => {
     if (a !== b && (a > b ? 0 : 1) === mine) setTimeout(() => FC.Shop.add(50, 'vitória'), 900);
     FC.UI.final(true, score, msg, G.mode !== 'client');
     const result = a === b ? 'draw' : ((a > b ? 0 : 1) === mine ? 'win' : 'loss');
-    if (!G.tutorial) FC.Progress.ev('match', { result, level: (G.vsBot || G.teamMode) ? FC.UI.botLevel : null, caos: !!G.caos, online: G.mode !== 'solo', conceded: score[1 - mine] });
+    if (!G.tutorial) FC.Progress.ev('match', { result, level: (G.vsBot || G.teamMode) ? FC.UI.botLevel : null, caos: !!G.caos, online: G.mode !== 'solo' && G.remotes.size > 0, scored: score[mine], conceded: score[1 - mine] });
     const sumEl = document.getElementById('fSum');
     sumEl.innerHTML = FC.Progress.summaryHTML();
     setTimeout(() => { if (G.matchOver) sumEl.innerHTML = FC.Progress.summaryHTML(); }, 1300);
@@ -12367,10 +12468,19 @@ FC.UI = (() => {
   FC.Net.on('pj', d => { addRemote(d.id, d.profile, d.team); FC.UI.mini(`${d.profile.name} entrou`); });
   FC.Net.on('pl', d => { const n = nameOf(d.id); removeRemote(d.id); if (n) FC.UI.mini(`${n} saiu`); });
   let lastSnapAt = 0;
+  // ping até o dono da sala (para adiantar a bola na medida certa)
+  FC.Net.on('po', d => { const r = (performance.now() - d.ts) / 1000; if (r > 0 && r < 3) G.rtt = G.rtt ? G.rtt * 0.7 + r * 0.3 : r; });
+  setInterval(() => { if (G.mode === 'client') FC.Net.toHost({ t: 'pi', ts: performance.now() }); }, 1500);
   FC.Net.on('snap', d => {
     lastSnapAt = performance.now();
     if (d.cl !== undefined && G.rule && G.rule.type === 'time') G.clock = d.cl;
-    if (G.time - G.lastLocalHit > 0.3) G.ball.applyState(d.b, true);
+    // adianta a bola pelo atraso da rede: o que o dono da sala mandou já aconteceu há ~meio ping
+    if (G.time - G.lastLocalHit > Math.max(0.3, (G.rtt || 0) + 0.12)) {
+      const b = d.b.slice(), lat = Math.min(0.25, (G.rtt || 0.08) / 2 + 0.025);
+      b[0] += b[3] * lat; b[2] += b[5] * lat;
+      if (b[1] > 0.3 || Math.abs(b[4]) > 0.5) { b[1] = Math.max(FC.CONST.BALL_R, b[1] + b[4] * lat - 4.9 * lat * lat); b[4] -= 9.8 * lat; }
+      G.ball.applyState(b, true);
+    }
     G.ball.mesh.visible = !d.hide;
     for (const id in d.ps) { if (id === FC.Net.myId) continue; const r = G.remotes.get(id); if (r) r.setState(d.ps[id]); }
     // goleiros do dono da sala
@@ -12490,7 +12600,7 @@ FC.UI = (() => {
 
   /* bola colada no pé de outro jogador: desenha junto do pé dele (sem atraso da rede) */
   function glueRemoteBall(dt) {
-    if (G.me.hasBall || G.time - G.lastLocalHit < 0.3) return;
+    if (G.me.hasBall || G.time - G.lastLocalHit < Math.max(0.3, (G.rtt || 0) + 0.12)) return;
     const R = FC.CONST.BALL_R;
     G.remotes.forEach(r => {
       if (!r.state || !(r.state.hb || r.state.gh)) return;
@@ -12789,6 +12899,13 @@ FC.UI = (() => {
       G.me.blockCatch = G.ballHeldBy && G.ballHeldBy !== 'me';
       if (G.me.isKeeper && !was) FC.UI.mini('Você é o goleiro! Q / E mergulham · encoste na bola para agarrar', 2400);
       FC.UI.keeper(G.me.isKeeper, G.me.gkHold, G.me.gkHoldT); FC.Touch.keeper(!!(G.me.isKeeper || G.me.gkHold)); FC.Touch.ctx(G.me.chargeType ? 'charge' : G.me.hasBall ? 'ball' : 'noball');
+    }
+    // COMANDOS RÁPIDOS (4 Passa · 5 Chuta · 6 Volta · 7 Boa): balão em cima do jogador, som e aviso para o time
+    for (let i = 1; i <= 4; i++) if (inp.pressed['qc' + i] && !(G.qcCD > G.time)) {
+      G.qcCD = G.time + 0.8;
+      if (i === 1) inp.pressed.call = true;            // "Passa!" também pede a bola (o bot do time toca)
+      showQC(G.me.avatar, i, true);
+      if (G.mode !== 'solo') { const m = { t: 'qc', who: myKey(), name: FC.UI.profile.name, team: G.team, i }; if (G.mode === 'host') FC.Net.broadcast(m); else FC.Net.toHost(m); }
     }
     // pedir a bola (T): bot do time toca; online avisa os companheiros
     if (inp.pressed.call && !G.me.hasBall) {
