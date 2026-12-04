@@ -705,7 +705,7 @@ FC.util = {
    Mostra a versão no menu e avisa quando existe uma versão
    mais nova publicada (lê version.json do site, sem cache).
    ========================================================= */
-FC.VERSION = { n: '4.7', build: '1796348717', date: '03/12/2026' };
+FC.VERSION = { n: '4.8', build: '1796350153', date: '03/12/2026' };
 FC.Version = (() => {
   const dev = FC.VERSION.build.indexOf('__') === 0;
   let shown = false;
@@ -6671,6 +6671,8 @@ FC.Model = (() => {
     return true;
   }
   // toca uma animação inteira (ex.: 'hit' e depois 'getup')
+  // corta a animação de uma vez só que estiver tocando (ex.: a bicicleta é montada à mão)
+  function cancelOne(av) { const M = av.m3d; if (M && M.one) { M.one.a.setEffectiveWeight(0); M.one.a.stop(); M.one = null; } }
   function oneShot(av, key, ts, next, off) { const M = av.m3d; if (!M || !M.mixer) return false; return startOne(M, key, ts, next, false, off); }
   const has = (av, key) => !!(av.m3d && av.m3d.acts && av.m3d.acts[key]);
   // quanto a pose "feita à mão" deve sumir (quando uma animação de verdade está tocando)
@@ -6716,7 +6718,7 @@ FC.Model = (() => {
     if (M.mat) M.mat.userData.u.uClipY.value = av.fp ? av.root.position.y + 1.0 : 1e6;
   }
 
-  return { load, whenReady, build, apply, oneShot, has, suppress, get ready() { return ready; } };
+  return { load, whenReady, build, apply, oneShot, cancelOne, has, suppress, get ready() { return ready; } };
 })();
 
 </script>
@@ -6732,7 +6734,7 @@ FC.Avatar = (() => {
   // cores informadas em sRGB (hex) -> espaço linear, para a pele e o uniforme saírem com a cor certa
   const mat = (c, o) => new THREE.MeshStandardMaterial(Object.assign({ color: new THREE.Color(c).convertSRGBToLinear(), roughness: 0.75 }, o || {}));
 
-  const ACT_DUR = { shoot: 0.34, pass: 0.3, flick: 0.46, volley: 0.42, header: 0.32, dribble: 0.26, land: 0.24, throw: 0.5, stumble: 0.7, pedal: 0.78 };
+  const ACT_DUR = { shoot: 0.34, pass: 0.3, flick: 0.46, volley: 0.42, header: 0.32, dribble: 0.26, land: 0.24, throw: 0.5, stumble: 0.7, pedal: 0.78, bike: 1.5 };
   const ACT_IDS = Object.keys(ACT_DUR); FC.ACT_IDS = ACT_IDS;
   const LEG_ACT = { shoot: 1, pass: 1, flick: 1, volley: 1 };
   const BLOB = {};
@@ -7276,6 +7278,7 @@ FC.Avatar = (() => {
       if (name === 'shoot') this.act.d = FC.kickDelay('shoot', this.act.p) / 0.32; else if (name === 'pass') this.act.d = FC.kickDelay('pass') / 0.4;
       this.playCount = (this.playCount || 0) + 1; this.lastPlay = [ACT_IDS.indexOf(name), Math.round(this.act.p * 100) / 100, this.act.s];
       if (LEG_ACT[name]) { this.kickT = 0.0001; this.kickPower = this.act.p; }
+      if (name === 'bike' && FC.Model.cancelOne) FC.Model.cancelOne(this);
       // animações de verdade (Mixamo) por cima do movimento montado à mão
       if (this.m3d) {
         const sp = this.lastA ? this.lastA.speed || 0 : 0, M = FC.Model;
@@ -7331,7 +7334,7 @@ FC.Avatar = (() => {
         lT = FC.util.lerp(lT, 0.15, 0.6);
       }
       // ---- ação em andamento: sobrepõe a pose base ----
-      const X = { bx: 0, bz: 0, by: 0, ty: 0, tx: 0, hx: 0, rZ: null, lZ: null, rA: null, arms: null };
+      const X = { bx: 0, bz: 0, by: 0, ty: 0, tx: 0, hx: 0, rZ: null, lZ: null, rA: null, arms: null, flip: null, drop: 0 };
       const act = this.act;
       if (act) {
         act.t += dt / act.d;
@@ -7365,6 +7368,26 @@ FC.Avatar = (() => {
             lT = 0.75 * bell(u * 0.9); lK = -1.2 * bell(u * 0.9);
             X.bx = -0.42 * bell(u); X.bz = -0.12 * sd * bell(u); X.ty = 0.3 * (1 - u);
             X.arms = [[-0.4, -1.25, 0.3], [-0.4, 1.25, 0.3]];
+            break; }
+          case 'bike': { // BICICLETA: pula, vira de costas no ar, tesoura por cima da cabeça e cai de costas
+            const sm = v => ease(Math.min(1, Math.max(0, v)));
+            if (u < 0.2) {           // sobe e vira; perna de impulso sobe primeiro, a outra estala por cima
+              const v = u / 0.2; X.flip = lerp(0, 2.15, sm(v * 1.15));
+              lT = lerp(0.2, 1.5, sm(v * 1.6)) - 0.9 * sm((v - 0.55) / 0.45); lK = -0.6 * bell(v);
+              rT = v < 0.45 ? lerp(0.1, -0.35, v / 0.45) : lerp(-0.35, 2.5, sm((v - 0.45) / 0.4)); rK = v < 0.55 ? -1.2 * v / 0.55 : lerp(-1.2, 0, sm((v - 0.55) / 0.3));
+              X.arms = [[-0.6, -1.4, 0.2], [-0.6, 1.4, 0.2]];
+            } else if (u < 0.45) {   // cai de costas, braços abrem para amortecer
+              const v = (u - 0.2) / 0.25; X.flip = lerp(2.15, 1.57, sm(v)); X.drop = sm(v);
+              rT = lerp(2.5, 0.5, sm(v)); rK = lerp(0, -0.3, v); lT = lerp(0.6, 0.4, v); lK = -0.3;
+              X.arms = [[-0.2, -1.5, 0.1], [-0.2, 1.5, 0.1]];
+            } else if (u < 0.68) {   // deitado um instante (curte o lance)
+              X.flip = 1.57; X.drop = 1; rT = 0.45; lT = 0.35; rK = -0.3; lK = -0.5; X.hx = -0.3;
+              X.arms = [[-0.1, -1.5, 0.1], [-0.1, 1.5, 0.1]];
+            } else {                 // levanta
+              const v = sm((u - 0.68) / 0.32); X.flip = lerp(1.57, 0, v); X.drop = 1 - v;
+              rT = lerp(0.45, 0.6 * bell(v), v); lT = lerp(0.35, 1.2 * bell(v), v); rK = -0.8 * bell(v); lK = -1.4 * bell(v);
+              X.arms = [[0.6 * bell(v), -0.6, 0.4], [0.6 * bell(v), 0.6, 0.4]];
+            }
             break; }
           case 'header': { // cabeceio: arma o pescoço para trás e bate com a testa
             const v = u < 0.35 ? -u / 0.35 : (u < 0.6 ? lerp(-1, 1, (u - 0.35) / 0.25) : 1 - (u - 0.6) / 0.4);
@@ -7457,6 +7480,13 @@ FC.Avatar = (() => {
       this.body.position.y = damp('by', bob * (1 - m3) - sbB * 0.45 + X.by, 0.5);
       this.body.rotation.x = damp('bx', -runAmt * (m3 ? 0.07 : 0.16) - (this.leanF || 0) + sbB * 0.95 + this.charge * 0.08 + X.bx, kB);
       this.body.rotation.z = damp('bz', -turn * 0.04 * (0.3 + runAmt) - (this.leanR || 0) + X.bz, kB);
+      // bicicleta: o corpo gira inteiro em volta do quadril (e deita no chão)
+      if (X.flip !== null) {
+        const c = 0.85, th = X.flip;
+        this.body.rotation.x = th; this._bf = true;
+        this.body.position.y = c * (1 - Math.cos(th)) - X.drop * (c - 0.16) + X.by;
+        this.body.position.z = -c * Math.sin(th) * (1 - X.drop * 0.6);
+      } else if (this._bf) { this._bf = false; this.body.position.z = 0; }
       this.hips.rotation.y = damp('hy', Math.sin(ph) * 0.18 * runAmt);
       this.torso.rotation.y = damp('ty', -Math.sin(ph) * 0.14 * runAmt - this.charge * 0.3 + X.ty, kick ? kFast : kB);
       this.torso.rotation.x = damp('tx', 0.02 * breath * idle + 0.05 * runAmt + X.tx, kB);
@@ -7542,7 +7572,7 @@ FC.Avatar = (() => {
         if (this.charge > 0.02) { const c = Math.min(1, this.charge * 2.5); mx(0, 0.9 * c, 0.35 * c, 0.4 * c); }
         if (act) {
           const PW = { shoot: [0.7, 1, 0.8, 0.8], volley: [1, 1, 1, 1], pass: [0.35, 1, 0.5, 0.4], flick: [0.3, 1, 0.45, 0.35], dribble: [0.55, 0.55, 0.6, 0.45],
-            land: [0.8, 0.8, 0.5, 0.3], pedal: [1, 1, 0.8, 0.6], stumble: [1, 1, 1, 1], header: [0, 0, 1, 0.9], throw: [0.3, 0.3, 1, 1] }[act.n];
+            land: [0.8, 0.8, 0.5, 0.3], bike: [1, 1, 1, 1], pedal: [1, 1, 0.8, 0.6], stumble: [1, 1, 1, 1], header: [0, 0, 1, 0.9], throw: [0.3, 0.3, 1, 1] }[act.n];
           if (PW) mx(...PW);
         }
         if (this.idleT > 4 && !act && !FC.Model.has(this, 'fold')) mx(0, 0, 0, 1);   // braços cruzados parado
@@ -7999,6 +8029,7 @@ FC.Player = (() => {
       if (wish.lengthSq() > 1) wish.normalize();
       if (locked) wish.set(0, 0, 0);
       if (this.celebT > 0) { this.celebT -= dt; wish.set(0, 0, 0); }
+      if (this.bikeT > 0) { this.bikeT -= dt; wish.set(0, 0, 0); }   // caído depois da bicicleta
       // ---- ESTAMINA: correr gasta, trotar recupera; zerou = fica "morto" até recuperar um pouco
       if (this.stam === undefined) { this.stam = 1; this.tired = false; this.restT = 0; }
       const gkInf = this.isKeeper || this.gkHold || this.sweeper, infinite = true;   // fôlego infinito
@@ -8234,7 +8265,7 @@ FC.Player = (() => {
       }
       // cabeceio
       const headRel = bp.y - (this.pos.y + 1.7);
-      if (this.headCD <= 0 && (this.chapeuT || 0) < 0.9 && Math.abs(headRel) < 0.32 && dist < 0.55) {
+      if (this.headCD <= 0 && !(this.bikeT > 0) && (this.chapeuT || 0) < 0.9 && Math.abs(headRel) < 0.32 && dist < 0.55) {
         const sp = 7 + ball.vel.length() * 0.3 + (this.onGround ? 0 : 3);
         const el = clamp(this.pitch + 0.15, -0.5, 0.7);
         const v = new V3().copy(f).multiplyScalar(Math.cos(el) * sp); v.y = Math.sin(el) * sp;
@@ -8571,6 +8602,23 @@ FC.Player = (() => {
       const flickBall = (this.chapeuT || 0) > 0 && ball.lastTouch === this.flickTouch;
       const zone = flickBall ? 3.4 : 1.8;
       const relB = new V3(ball.pos.x - this.pos.x, 0, ball.pos.z - this.pos.z), dB = relB.length();
+      // BICICLETA: bola alta (acima da cintura) bem perto -> vira de costas no ar e chuta por cima da cabeça para onde você mira
+      if (k.type === 'shoot' && !this.isKeeper && h > 1.15 && h < 2.7 && dB < 1.7 && !flickBall) {
+        if (this.onGround) { this.vel.y = 3.6; this.onGround = false; }
+        this.headCD = 0.8;
+        this.vel.x *= 0.3; this.vel.z *= 0.3;
+        const p = Math.max(0.7, k.power), speed = 18 + p * 20;
+        const el = clamp(this.pitch * 0.6 + 0.02, -0.2, 0.4);
+        const v = f.clone().multiplyScalar(Math.cos(el) * speed); v.y = Math.sin(el) * speed;
+        const spin = new V3().crossVectors(new V3(0, 1, 0), f).multiplyScalar(-14);
+        this.avatar.play('bike', p); this.bikeT = 1.35;
+        FC.UI.toast('BICICLETA!', `${Math.round(speed * 3.6)} km/h`, 1600);
+        if (FC.FX) { FC.FX.burst({ x: ball.pos.x, y: ball.pos.y, z: ball.pos.z }, 30, ['#facc15', '#ffffff', '#fb923c'], 5, 1, 0.1, 0.7, 4, 1); FC.FX.ring({ x: ball.pos.x, y: ball.pos.y, z: ball.pos.z }, '#facc15', 2, 0.4, f, 0.8); }
+        if (FC.game && FC.game.me === this) FC.game.slowT = 0.6;   // câmera lenta (só jogando sozinho)
+        FC.Audio.uh && FC.game && FC.game.world && FC.Audio.uh(FC.game.world.map.id);
+        this.applyHit(ball, v, spin, 1, false, 'shoot', 'volley');
+        return;
+      }
       if (k.type === 'shoot' && ball.pos.y > 0.45 && (flickBall ? dB < zone : d < zone) && h > 0.25 && h < (flickBall ? 3.4 : 2.6) && (flickBall || rel.dot(f) > -0.2)) {
         if (this.onGround && h > 0.7) { this.vel.y = clamp(Math.sqrt(2 * C.GRAVITY * Math.max(0.2, h - 0.7)), 3, 6.5); this.onGround = false; }
         if (flickBall && dB > 0.6) { // avança até a bola (sem teleporte: impulso)
@@ -11891,7 +11939,7 @@ FC.UI = (() => {
     if (FC.Touch && FC.Touch.active && !pad) { $('hint').innerHTML = '<b>Celular:</b> dedo na esquerda anda · arraste na direita para olhar · segure CHUTE e solte · empurre o analógico até o fim para correr'; return; }
     $('hint').innerHTML = pad
       ? '<b>Controle:</b> D-pad equipa item, RT usa · RT chute · LT passe · LB chapa · RB trivela · X drible · R3 firula · LB segurado: defesa · B carrinho/bote · A pulo · Start pausa'
-      : '<b>1 / 2</b> equipa item, clique usa · <b>Mouse:</b> esq. chute · dir. passe (segure) · <b>Q</b> chapéu/chapa · <b>E</b> trivela · <b>F</b> drible (segurando o chute: cavadinha) · <b>R</b> DRIBLE automático: caneta, meia-lua, pedalada, finta, giro, elástico (com A/D ou S você escolhe) · <b>Z</b> com a bola: ginga · <b>C</b> carrinho (parado: bote) · <b>Z</b> defesa (+Espaço: dash) · <b>T</b> pede a bola · <b>Shift</b> corre (fôlego infinito) · <b>B</b> buscar bola · <b>←→</b> girar · <b>Esc</b> pausa';
+      : '<b>1 / 2</b> equipa item, clique usa · <b>Mouse:</b> esq. chute (bola alta perto = <b>BICICLETA</b>) · dir. passe (segure) · <b>Q</b> chapéu/chapa · <b>E</b> trivela · <b>F</b> drible (segurando o chute: cavadinha) · <b>R</b> DRIBLE automático: caneta, meia-lua, pedalada, finta, giro, elástico (com A/D ou S você escolhe) · <b>Z</b> com a bola: ginga · <b>C</b> carrinho (parado: bote) · <b>Z</b> defesa (+Espaço: dash) · <b>T</b> pede a bola · <b>Shift</b> corre (fôlego infinito) · <b>B</b> buscar bola · <b>←→</b> girar · <b>Esc</b> pausa';
   }
   function padIndicator(on, name) { $('pad').classList.toggle('hidden', !on); if (on) $('pad').textContent = 'Controle conectado'; hint(on); }
   function board(show, rows) {
