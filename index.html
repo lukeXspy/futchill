@@ -734,7 +734,7 @@ FC.util = {
    Mostra a versão no menu e avisa quando existe uma versão
    mais nova publicada (lê version.json do site, sem cache).
    ========================================================= */
-FC.VERSION = { n: '5.9', build: '1796397541', date: '04/12/2026' };
+FC.VERSION = { n: '6.0', build: '1796432150', date: '04/12/2026' };
 FC.Version = (() => {
   const dev = FC.VERSION.build.indexOf('__') === 0;
   let shown = false;
@@ -7136,9 +7136,12 @@ FC.Avatar = (() => {
       const yaw = this.root.rotation.y, vs = this._vs, spd = Math.hypot(vs.x, vs.z);
       // corpo vira para onde está correndo (com a bola, chutando ou de goleiro fica de frente para a mira)
       let want = 0;
-      const free = !a.ball && !((a.charge || 0) > 0.02) && !this.act && !a.gk && !a.guard && !a.hold && !a.dive && !this.celeb && !a.slide && !this.fp;
-      if (free && spd > 1.4) { const d = U.angDiff(yaw, Math.atan2(-vs.x, -vs.z)); if (Math.abs(d) < 2.2) want = U.clamp(d, -1.4, 1.4) * Math.min(1, (spd - 1.4) / 2.2); }
-      this.visOff += (want - this.visOff) * Math.min(1, dt * 6);
+      // agora o corpo vira de verdade para onde corre — inclusive para trás (antes ele corria de costas) — com ou sem bola
+      const free = !a.fir && !((a.charge || 0) > 0.02) && !this.act && !a.gk && !a.guard && !a.hold && !a.dive && !this.celeb && !a.slide && !this.fp;
+      if (free && spd > 1.4) want = U.angDiff(yaw, Math.atan2(-vs.x, -vs.z)) * Math.min(1, (spd - 1.4) / 1.6);
+      // gira sempre pelo caminho mais curto a partir de onde o corpo está (de costas não fica tremendo)
+      this.visOff += U.angDiff(this.visOff, want) * Math.min(1, dt * (free ? 7 : 12));
+      if (this.visOff > Math.PI) this.visOff -= 2 * Math.PI; else if (this.visOff < -Math.PI) this.visOff += 2 * Math.PI;
       this.facingFree = free && spd > 1.4;
       let vy = yaw + this.visOff;
       if (this.spinT !== undefined && this.spinT < (this.spinD || 0.55) && !this.spinClip) { this.spinT += dt; const u = Math.min(1, this.spinT / (this.spinD || 0.55)); vy += (this.spinDir || 1) * Math.PI * 2 * (u * u * (3 - 2 * u)); }   // giro de 360°
@@ -8250,7 +8253,7 @@ FC.Player = (() => {
       // avatar
       this.avatar.root.position.copy(this.pos);
       this.avatar.root.rotation.y = this.yaw;
-      this.avatar.animate(dt, { speed: Math.hypot(this.vel.x, this.vel.z), charge: this.chargeType ? this.charge : 0, slide: this.slideT > 0, air: !this.onGround && !(this.diveT > 0), pitch: this.pitch, turn: this.turnRate, ball: this.hasBall, sway: this.hasBall ? (this.ballSway || 0) : 0,
+      this.avatar.animate(dt, { speed: Math.hypot(this.vel.x, this.vel.z), charge: this.chargeType ? this.charge : 0, slide: this.slideT > 0, air: !this.onGround && !(this.diveT > 0), pitch: this.pitch, turn: this.turnRate, ball: this.hasBall, fir: !!this.fir, sway: this.hasBall ? (this.ballSway || 0) : 0,
         gk: !!this.isKeeper, hold: !!this.gkHold, dive: this.diveT > 0 ? this.diveDir : 0, guard: this.guard, ginga: this.ginga, tired: this.tired });
       { // aura do chute carregando: cresce e muda de cor com a força
         const au = this.aura, c = this.chargeType ? this.charge : 0;
@@ -8419,7 +8422,11 @@ FC.Player = (() => {
         const base = C.PLAYER_R + R + 0.1;
         const reach = inp.dribble ? base : (inp.sprint && hs > 4 ? base + 0.25 : base + 0.05);
         const sway = Math.sin(this.avatar.phase) * 0.06 * Math.min(1, hs / 5);
-        const target = this.pos.clone().addScaledVector(f, reach).addScaledVector(r, 0.08 + sway);
+        // a bola fica na frente do CORPO (que vira para onde você corre, até para trás)
+        const vo = this.avatar.visOff || 0, cy = Math.cos(vo), sy = Math.sin(vo);
+        const bf = new V3(f.x * cy - r.x * sy, 0, f.z * cy - r.z * sy), br = new V3(-bf.z, 0, bf.x);
+        if (br.x * r.x + br.z * r.z < 0) br.multiplyScalar(-1);
+        const target = this.pos.clone().addScaledVector(bf, reach).addScaledVector(br, 0.08 + sway);
         // FIRULAS: X (ou R3) + direção · frente = carretilha, lado = elástico, trás = puxada
         if (inp.pressed.firula && !this.chargeType && !this.isKeeper && !this.fir) {
           if (this.firulaCD > 0) FC.UI.mini('Firula recarregando…', 600);
