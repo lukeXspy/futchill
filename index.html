@@ -712,6 +712,18 @@ FC.DEFAULT_PROFILE = {
   name: 'Craque', number: 10, kit: '#e11d48', shorts: '#f8fafc', boots: '#111827',
   skin: '#c68b5e', hair: 'short', hairColor: '#1a1410', face: 'clean', style: 'real'
 };
+/* perfil que chega de outro jogador: só valores com tamanho e formato válidos */
+FC.cleanProfile = p => {
+  const d = FC.DEFAULT_PROFILE, o = Object.assign({}, d, p && typeof p === 'object' ? p : {});
+  const hex = v => typeof v === 'string' && /^#([0-9a-f]{3}){1,2}$/i.test(v);
+  for (const k of ['kit', 'shorts', 'boots', 'skin', 'hairColor']) if (!hex(o[k])) o[k] = d[k];
+  for (const k of ['socks', 'trim']) if (!hex(o[k])) delete o[k];
+  for (const k of ['hair', 'face', 'style', 'pattern', 'club']) if (o[k] !== undefined) o[k] = String(o[k]).slice(0, 16);
+  o.name = String(o.name || d.name).slice(0, 16);
+  o.number = Math.max(0, Math.min(99, Math.round(+o.number) || d.number));
+  for (const k of ['h', 'b']) o[k] = Math.max(0.9, Math.min(1.1, +o[k] || 1));
+  return o;
+};
 /* Uniformes no estilo dos times (só cores e listras, sem escudos/patrocínios) */
 FC.CLUB_KITS = [
   { id: 'verde',  label: 'Verde e Branco',   kit: '#0b6b3a', shorts: '#f8fafc', socks: '#0b6b3a', trim: '#f8fafc', pattern: 'liso',  boots: '#f8fafc' },
@@ -753,7 +765,7 @@ FC.util = {
    Mostra a versão no menu e avisa quando existe uma versão
    mais nova publicada (lê version.json do site, sem cache).
    ========================================================= */
-FC.VERSION = { n: '6.1', build: '1796433573', date: '04/12/2026' };
+FC.VERSION = { n: '6.2', build: '1798300329', date: '26/12/2026' };
 FC.Version = (() => {
   const dev = FC.VERSION.build.indexOf('__') === 0;
   let shown = false;
@@ -1587,9 +1599,10 @@ FC.Maps = (() => {
     const make = (len, x, z, ry, i) => {
       const b = new THREE.Mesh(new THREE.BoxGeometry(len, h, th), colorFn(i, len));
       b.position.set(x, h / 2, z); b.rotation.y = ry; b.castShadow = h < 2; b.receiveShadow = true; grp.add(b);
+      return b;
     };
-    make(FL, 0, -FW / 2, 0, 0); make(FL, 0, FW / 2, Math.PI, 1);
-    make(FW, -FL / 2, 0, Math.PI / 2, 2); make(FW, FL / 2, 0, -Math.PI / 2, 3);
+    return [make(FL, 0, -FW / 2, 0, 0), make(FL, 0, FW / 2, Math.PI, 1),
+      make(FW, -FL / 2, 0, Math.PI / 2, 2), make(FW, FL / 2, 0, -Math.PI / 2, 3)];
   }
 
   function adBoardMat(i, len) {
@@ -1797,7 +1810,12 @@ FC.Maps = (() => {
       sun = new THREE.DirectionalLight('#ffb070', 1.7); sun.position.copy(sunDir).multiplyScalar(60);
       // muros grafitados
       const wh = map.boardH;
-      boards(map, grp, (i, len) => new THREE.MeshStandardMaterial({ map: FC.Tex.graffiti(100 + i * 31, len, wh), roughness: 0.9 }), wh);
+      const walls = boards(map, grp, (i, len) => new THREE.MeshStandardMaterial({ map: FC.Tex.graffiti(100 + i * 31, len, wh), roughness: 0.9 }), wh);
+      // muro alto: quando a câmera passa para o lado de fora, o muro da frente some para não tapar o jogador
+      updaters.push(() => {
+        const c = FC.camera.position;
+        for (const w of walls) w.visible = Math.abs(w.position.x) > 1 ? c.x * Math.sign(w.position.x) < Math.abs(w.position.x) - 0.2 : c.z * Math.sign(w.position.z) < Math.abs(w.position.z) - 0.2;
+      });
       // alambrado acima do muro
       const fc = document.createElement('canvas'); fc.width = fc.height = 64; const fg = fc.getContext('2d');
       fg.strokeStyle = 'rgba(190,195,200,0.9)'; fg.lineWidth = 2;
@@ -6785,6 +6803,15 @@ FC.Avatar = (() => {
   // cores informadas em sRGB (hex) -> espaço linear, para a pele e o uniforme saírem com a cor certa
   const mat = (c, o) => new THREE.MeshStandardMaterial(Object.assign({ color: new THREE.Color(c).convertSRGBToLinear(), roughness: 0.75 }, o || {}));
 
+  function freeTree(node) {
+    node.traverse(o => {
+      if (o.isSkinnedMesh && o.skeleton) o.skeleton.dispose();
+      if (o.isSprite) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); return; }   // nome e balão têm textura própria
+      if (o.geometry && o.geometry !== BLOB.geo) o.geometry.dispose();
+      if (o.material) [].concat(o.material).forEach(m => m.dispose());
+    });
+  }
+
   const ACT_DUR = { shoot: 0.34, pass: 0.3, flick: 0.46, volley: 0.42, header: 0.32, dribble: 0.26, land: 0.24, throw: 0.5, stumble: 0.7, pedal: 0.78, bike: 1.5 };
   const ACT_IDS = Object.keys(ACT_DUR); FC.ACT_IDS = ACT_IDS;
   const LEG_ACT = { shoot: 1, pass: 1, flick: 1, volley: 1 };
@@ -6809,6 +6836,7 @@ FC.Avatar = (() => {
       this.profile = Object.assign({}, FC.DEFAULT_PROFILE, p); if (!FC.BODY_STYLES.some(b => b.id === this.profile.style)) this.profile.style = 'real';   // boneco quadrado removido
       p = this.profile;
       // limpa
+      freeTree(this.body);
       while (this.body.children.length) this.body.remove(this.body.children[0]);
       this.j = {};
       if (p.style === 'bloco') {
@@ -7315,16 +7343,22 @@ FC.Avatar = (() => {
     }
 
     setTag(p, teamColor) {
-      if (this.tag) this.root.remove(this.tag);
+      if (this.tag) { freeTree(this.tag); this.root.remove(this.tag); }
       const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: FC.Tex.nameTag(p.name, p.number, teamColor), depthTest: true, transparent: true }));
       sp.scale.set(0.84, 0.21, 1); sp.position.y = 2.12; this.root.add(sp); this.tag = sp;
-      if (this.ring) this.root.remove(this.ring);
+      if (this.ring) { freeTree(this.ring); this.root.remove(this.ring); }
       const ring = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.5, 32), new THREE.MeshBasicMaterial({ color: teamColor, transparent: true, opacity: 0.75, depthWrite: false }));
       ring.rotation.x = -Math.PI / 2; ring.position.y = 0.02; this.root.add(ring); this.ring = ring;
     }
 
     /* Ações animadas: cada uma tem a sua pose (chute, passe, flick, voleio, cabeceio, drible,
        aterrissagem, reposição do goleiro, tropeço). kick() continua existindo como atalho. */
+    // tira o boneco da cena e libera a memória da placa de vídeo
+    dispose() {
+      const i = ALL.indexOf(this); if (i >= 0) ALL.splice(i, 1);
+      if (this.root.parent) this.root.parent.remove(this.root);
+      freeTree(this.root);
+    }
     kick(power) { this.play('shoot', power); }
     play(name, power, side) {
       const d = ACT_DUR[name]; if (!d) return;
@@ -7705,7 +7739,7 @@ FC.Ball = (() => {
     setMap(world) { this.world = world; this.map = world.map; this.surf = world.surface; this.reset(); }
     reset(x = 0, z = 0) {
       this.pos.set(x, R + 0.001, z); this.vel.set(0, 0, 0); this.spin.set(0, 0, 0);
-      this.inGoal = 0; this.outTimer = 0; this.frozen = false; this.correction.set(0, 0, 0); this.lastX = x;
+      this.inGoal = 0; this.outTimer = 0; this.frozen = false; this.correction.set(0, 0, 0); this.lastX = x; this.guide = null;
     }
 
     /* aplica um toque/chute: velocidade nova + spin */
@@ -7944,6 +7978,7 @@ FC.Ball = (() => {
    unificados em um único conjunto de ações por quadro.
    ========================================================= */
 FC.Input = (() => {
+  let padThru = false, padPassWas = false;
   const keys = new Set(), tapped = new Set(), mouse = { l: false, r: false, dx: 0, dy: 0, x: 0.5, y: 0.5, inside: false };
   const prev = {};
   let locked = false, canvas = null, enabled = false;
@@ -8052,11 +8087,14 @@ FC.Input = (() => {
       a.dribble = a.dribble || b(2);
       a.cam = a.cam || b(3);
       a.firula = a.firula || b(11);
-      a.guard = a.guard || (b(4) && !a.shoot);   // LB segurado (sem a bola vira postura de defesa)          // R3 (apertar o analógico direito)
-      a.chapa = a.chapa || b(4);
+      // LB segurado e DEPOIS o LT = passe em profundidade (LT primeiro e LB depois continua sendo curva)
+      if (!b(6)) { padThru = false; padPassWas = false; }
+      else if (!padPassWas) { padPassWas = true; padThru = b(4); }
+      a.guard = a.guard || (b(4) && !a.shoot && !padThru);   // LB segurado (sem a bola vira postura de defesa)          // R3 (apertar o analógico direito)
+      a.chapa = a.chapa || (b(4) && !padThru);
       a.trivela = a.trivela || b(5);
-      a.thru = a.thru || (b(6) && b(4) && !a.chapa);   // LB + passe = passe em profundidade
-      a.pass = a.pass || b(6);
+      a.thru = a.thru || padThru;
+      a.pass = a.pass || (b(6) && !padThru);
       a.shoot = a.shoot || b(7);
       a.reset = a.reset || b(8);
       a.pause = a.pause || b(9);
@@ -9223,7 +9261,7 @@ FC.Player = (() => {
       this.avatar.setKeeper(!!s.gk);
       if (this.avatar.tag) this.avatar.tag.visible = true;
     }
-    dispose() { this.scene.remove(this.avatar.root); }
+    dispose() { this.avatar.dispose(); }
   }
 
   return { LocalPlayer, RemotePlayer };
@@ -9865,7 +9903,7 @@ FC.Bots = (() => {
     }
     spawn(map) { this.pos.set(Math.min(6, map.L * 0.15), 0, rand(-2, 2)); this.vel.set(0, 0, 0); this.yaw = Math.PI / 2; this.hasBall = false; this.cd = 0.6; this.stun = this.freeze = 0; this.slideT = 0; this.feintT = 0; }
     forward() { return new V3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw)); }
-    dispose() { this.scene.remove(this.av.root); }
+    dispose() { this.av.dispose(); }
 
     update(dt, G) {
       const ball = G.ball, map = G.world.map, me = G.me, L = this.L;
@@ -10079,7 +10117,7 @@ FC.TeamAI = (() => {
       this.vel.set(0, 0, 0); this.yaw = this.dir > 0 ? -Math.PI / 2 : Math.PI / 2;
       this.hasBall = false; this.cd = 0.6; this.stun = this.freeze = 0; this.slideT = 0; this.receive = 0;
     }
-    dispose() { this.scene.remove(this.av.root); }
+    dispose() { this.av.dispose(); }
   }
 
   /* ---------- estado do jogo de times ---------- */
@@ -10497,7 +10535,7 @@ FC.Keepers = (() => {
       this.map = map; this.pos.set(this.side * (map.L / 2 - 0.8), 0, 0); this.vel.set(0, 0, 0);
       this.yaw = this.side > 0 ? Math.PI / 2 : -Math.PI / 2; this.hold = false; this.diveT = 0; this.cd = 0.5;
     }
-    dispose() { this.scene.remove(this.av.root); }
+    dispose() { this.av.dispose(); }
     // ---- online: o dono da sala roda o goleiro e manda o estado; os amigos só desenham ----
     netState() { const r = v => Math.round(v * 100) / 100; return [r(this.pos.x), r(this.pos.y), r(this.pos.z), r(this.yaw), r(Math.hypot(this.vel.x, this.vel.z)), this.hold ? 1 : 0, this.diveT > 0 ? this.diveDir : 0, this.stun > 0 ? 1 : 0]; }
     netApply(s) { this.net = s; }
@@ -10559,7 +10597,10 @@ FC.Keepers = (() => {
           this.react = L.react; this.decided = false;
           // mano a mano: atacante sozinho dentro da área -> sai do gol para abafar
           const dBall = Math.hypot(bp.x - gx, bp.z);
-          if (L.rush > 0 && inBox(map, s, bp.x, bp.z) && dBall < 9 && bv.length() < 9 && Math.random() < L.rush) target.set(bp.x, 0, bp.z);
+          // sorteia UMA vez por lance (antes sorteava a cada quadro e o goleiro ficava indo e voltando)
+          const chance = L.rush > 0 && inBox(map, s, bp.x, bp.z) && dBall < 9 && bv.length() < 9;
+          if (!chance) this.rushing = null; else if (this.rushing == null) this.rushing = Math.random() < L.rush;
+          if (chance && this.rushing) target.set(bp.x, 0, bp.z);
           else target = this.positionTarget(map, bp);
         }
         const to = target.sub(this.pos); to.y = 0; const d = to.length();
@@ -12935,9 +12976,13 @@ FC.UI = (() => {
   }
 
   /* ---------------- Fluxo de jogo ---------------- */
+  let starting = false;
   async function start(mode, code) {
+    if (starting) return;          // clique duplo / segundo botão enquanto ainda conecta
+    starting = true;
     try { await startInner(mode, code); }
     catch (err) { reportError(err); FC.UI.status('Erro ao iniciar: ' + (err && err.message ? err.message : err)); }
+    finally { starting = false; }
   }
   async function startInner(mode, code) {
     FC.Audio.init();
@@ -13186,6 +13231,7 @@ FC.UI = (() => {
 
   /* ---------------- Jogadores remotos ---------------- */
   function addRemote(id, profile, team) {
+    profile = FC.cleanProfile(profile);
     if (G.remotes.has(id)) { G.remotes.get(id).setProfile(profile, team); return; }
     G.remotes.set(id, new FC.Player.RemotePlayer(scene, id, profile, team));
     FC.UI.setRoom(G.code, G.remotes.size + 1);
@@ -13201,8 +13247,16 @@ FC.UI = (() => {
 
   /* ---------------- Rede ---------------- */
   // HOST
+  const nums = (a, n) => Array.isArray(a) && a.length === n && a.every(Number.isFinite);
+  // toque na bola vindo de um cliente: números válidos, velocidade possível e perto de quem tocou
+  function validBall(id, b) {
+    if (!nums(b, 9) || Math.hypot(b[3], b[4], b[5]) > 60 || Math.hypot(b[6], b[7], b[8]) > 600) return false;
+    const s = G.hostStates[id];
+    return !!G.caos || !s || Math.hypot(b[0] - s.p[0], b[2] - s.p[2]) <= 8;   // no Caos há itens que acertam de longe
+  }
   FC.Net.on('join', (id, profile, reply) => {
-    if (String(G.code || '').startsWith('PUB') && G.remotes.size >= 7) { reply({ t: 'full' }); return; }   // sala pública: até 8 jogadores
+    if (G.remotes.size >= (String(G.code || '').startsWith('PUB') ? 7 : 9)) { reply({ t: 'full' }); return; }   // sala pública: 8 · com código: 10
+    profile = FC.cleanProfile(profile);
     const counts = [0, 0]; counts[G.team]++; G.remotes.forEach(r => counts[r.team]++);
     const team = counts[0] <= counts[1] ? 0 : 1;
     G.profiles[id] = { profile, team };
@@ -13216,11 +13270,11 @@ FC.UI = (() => {
     const n = nameOf(id); delete G.profiles[id]; removeRemote(id);
     FC.Net.broadcast({ t: 'pl', id }); if (n) FC.UI.mini(`${n} saiu`);
   });
-  FC.Net.on('state', (id, s) => { G.hostStates[id] = s; const r = G.remotes.get(id); if (r) r.setState(s); });
+  FC.Net.on('state', (id, s) => { if (!s || !nums(s.p, 3) || !Array.isArray(s.v)) return; G.hostStates[id] = s; const r = G.remotes.get(id); if (r) r.setState(s); });
   // passe no pé vindo de um cliente: o host guia a bola até o companheiro
   FC.Net.on('pg', (id, g) => { const T = g === 'host' ? G.me : G.remotes.get(g); if (T && G.ball.lastTouch === id) G.ball.setGuide(T, 3); });
   FC.onPassGuide = m => { if (G.mode === 'client' && m && m.id) FC.Net.toHost({ t: 'pg', g: m.id }); };
-  FC.Net.on('hit', (id, b, tag) => { if ((G.ignoreHits[id] || 0) > G.time) return; G.ball.guide = null; G.ball.applyState(b, false); if (tag) G.ball.shotTag = tag; G.ball.lastTouch = id; G.ball.frozen = false; });
+  FC.Net.on('hit', (id, b, tag) => { if ((G.ignoreHits[id] || 0) > G.time || !validBall(id, b)) return; G.ball.guide = null; G.ball.applyState(b, false); if (tag) G.ball.shotTag = tag; G.ball.lastTouch = id; G.ball.frozen = false; });
   // CLIENTE
   FC.Net.on('pj', d => { addRemote(d.id, d.profile, d.team); FC.UI.mini(`${d.profile.name} entrou`); });
   FC.Net.on('pl', d => { const n = nameOf(d.id); removeRemote(d.id); if (n) FC.UI.mini(`${n} saiu`); });
@@ -13370,7 +13424,7 @@ FC.UI = (() => {
     const d = b || a;
     const mine = G.mode === 'client' ? FC.Net.myId : 'host';
     // o host é a autoridade da bola: assume a bola do jeito que ficou depois do carrinho
-    if (G.mode === 'host' && b && d.b) { G.ball.applyState(d.b, false); G.ball.lastTouch = d.from; }
+    if (G.mode === 'host' && b && d.b && validBall(a, d.b)) { G.ball.applyState(d.b, false); G.ball.lastTouch = d.from; }
     if (d.to === mine) tackled(d);
     else if (G.mode === 'host' && b) { FC.Net.sendTo(d.to, d); G.ignoreHits[d.to] = G.time + 0.6; }
   });
@@ -13494,6 +13548,7 @@ FC.UI = (() => {
     FC._defer.length = 0;
     stopCelebs(); FC.Shop.clearFx && FC.Shop.clearFx();
     G.ball.reset();
+    G.touches = []; G.ball.lastTouch = null;   // assistência não vale de antes do gol
     G.me.spawn(G.team, G.world.map);
     if (G.bot) G.bot.spawn(G.world.map);
     FC.TeamAI.spawnAll(G.world.map);
@@ -13803,6 +13858,19 @@ FC.UI = (() => {
   if (typeof THREE === 'undefined') FC.UI.status('Three.js não carregou. Verifique a internet.');
   if (typeof Peer === 'undefined') FC.UI.status('PeerJS não carregou: o modo solo funciona, o online precisa de internet.');
   FC.game = G; FC._renderer = renderer; FC._scene = scene; // útil para depurar no console
+  // O dono da sala não pode congelar quando troca de aba ou minimiza: o navegador para o desenho,
+  // e os amigos achavam que ele tinha saído. Um relógio num Worker mantém a partida andando sem desenhar.
+  try {
+    const clock = new Worker(URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 33)'], { type: 'text/javascript' })));
+    clock.onmessage = () => {
+      if (!document.hidden || G.mode !== 'host' || G.state !== 'play') return;
+      const now = performance.now(); let left = Math.max(0, Math.min(0.25, (now - last) / 1000)); last = now;
+      while (left > 0.001) {
+        const dt = Math.min(1 / 30, left); left -= dt; G.time += dt;
+        try { if (FC.Replay.playing) replayFrame(dt); else playFrame(dt); } catch (err) { reportError(err); }
+      }
+    };
+  } catch (err) { console.warn('relógio de segundo plano indisponível', err); }
   // personagem 3D: carrega em segundo plano e troca o boneco quando ficar pronto
   FC.Model.load();
   FC.Model.whenReady(ok => { if (!ok) return; try { FC.Avatar.rebuildAll(); FC.UI.refreshPreview && FC.UI.refreshPreview(); } catch (e) { console.warn(e); } });
