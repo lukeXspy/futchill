@@ -765,7 +765,7 @@ FC.util = {
    Mostra a versão no menu e avisa quando existe uma versão
    mais nova publicada (lê version.json do site, sem cache).
    ========================================================= */
-FC.VERSION = { n: '6.2', build: '1798300329', date: '26/12/2026' };
+FC.VERSION = { n: '6.3', build: '1798300839', date: '26/12/2026' };
 FC.Version = (() => {
   const dev = FC.VERSION.build.indexOf('__') === 0;
   let shown = false;
@@ -7187,19 +7187,21 @@ FC.Avatar = (() => {
       const free = !a.fir && !((a.charge || 0) > 0.02) && !this.act && !a.gk && !a.guard && !a.hold && !a.dive && !this.celeb && !a.slide && !this.fp;
       if (free && spd > 1.4) want = U.angDiff(yaw, Math.atan2(-vs.x, -vs.z)) * Math.min(1, (spd - 1.4) / 1.6);
       // gira sempre pelo caminho mais curto a partir de onde o corpo está (de costas não fica tremendo)
-      this.visOff += U.angDiff(this.visOff, want) * Math.min(1, dt * (free ? 7 : 12));
+      this.visOff += U.angDiff(this.visOff, want) * Math.min(1, dt * (free ? 10 : 12));
       if (this.visOff > Math.PI) this.visOff -= 2 * Math.PI; else if (this.visOff < -Math.PI) this.visOff += 2 * Math.PI;
       this.facingFree = free && spd > 1.4;
       let vy = yaw + this.visOff;
       if (this.spinT !== undefined && this.spinT < (this.spinD || 0.55) && !this.spinClip) { this.spinT += dt; const u = Math.min(1, this.spinT / (this.spinD || 0.55)); vy += (this.spinDir || 1) * Math.PI * 2 * (u * u * (3 - 2 * u)); }   // giro de 360°
+      // na bicicleta o jogador fica de costas para o gol
+      if (this.act && this.act.n === 'bike') { const u = Math.min(1, this.act.t), sm = v => { v = Math.min(1, Math.max(0, v)); return v * v * (3 - 2 * v); }; vy += Math.PI * sm(u / 0.09) * (1 - sm((u - 0.74) / 0.24)); }
       this.root.rotation.y = vy;
       // aceleração no referencial do corpo
       const fx = -Math.sin(vy), fz = -Math.cos(vy), ac = this._ac;
       if (spd > 0.3) this.moveAng = Math.atan2(vs.x * -fz + vs.z * fx, vs.x * fx + vs.z * fz);   // 0 = frente, +90° = direita
       const accF = ac.x * fx + ac.z * fz, accR = ac.x * -fz + ac.z * fx;
       const kl = Math.min(1, dt * 6);
-      this.leanF += (U.clamp(accF * 0.011, -0.14, 0.16) - this.leanF) * kl;
-      this.leanR += (U.clamp(accR * 0.012, -0.2, 0.2) - this.leanR) * kl;
+      this.leanF += (U.clamp(accF * 0.015, -0.2, 0.22) - this.leanF) * kl;
+      this.leanR += (U.clamp(accR * 0.02, -0.28, 0.28) - this.leanR) * kl;
       if (a.gk || a.dive || a.slide || this.celeb) { this.leanF *= 0.8; this.leanR *= 0.8; }
     }
 
@@ -7476,24 +7478,26 @@ FC.Avatar = (() => {
             X.bx = -0.42 * bell(u); X.bz = -0.12 * sd * bell(u); X.ty = 0.3 * (1 - u);
             X.arms = [[-0.4, -1.25, 0.3], [-0.4, 1.25, 0.3]];
             break; }
-          case 'bike': { // BICICLETA: pula, vira de costas no ar, tesoura por cima da cabeça e cai de costas
-            const sm = v => ease(Math.min(1, Math.max(0, v)));
-            if (u < 0.2) {           // sobe e vira; perna de impulso sobe primeiro, a outra estala por cima
-              const v = u / 0.2; X.flip = lerp(0, 2.15, sm(v * 1.15));
-              lT = lerp(0.2, 1.5, sm(v * 1.6)) - 0.9 * sm((v - 0.55) / 0.45); lK = -0.6 * bell(v);
-              rT = v < 0.45 ? lerp(0.1, -0.35, v / 0.45) : lerp(-0.35, 2.5, sm((v - 0.45) / 0.4)); rK = v < 0.55 ? -1.2 * v / 0.55 : lerp(-1.2, 0, sm((v - 0.55) / 0.3));
-              X.arms = [[-0.6, -1.4, 0.2], [-0.6, 1.4, 0.2]];
-            } else if (u < 0.45) {   // cai de costas, braços abrem para amortecer
-              const v = (u - 0.2) / 0.25; X.flip = lerp(2.15, 1.57, sm(v)); X.drop = sm(v);
-              rT = lerp(2.5, 0.5, sm(v)); rK = lerp(0, -0.3, v); lT = lerp(0.6, 0.4, v); lK = -0.3;
-              X.arms = [[-0.2, -1.5, 0.1], [-0.2, 1.5, 0.1]];
-            } else if (u < 0.68) {   // deitado um instante (curte o lance)
-              X.flip = 1.57; X.drop = 1; rT = 0.45; lT = 0.35; rK = -0.3; lK = -0.5; X.hx = -0.3;
-              X.arms = [[-0.1, -1.5, 0.1], [-0.1, 1.5, 0.1]];
+          case 'bike': { // BICICLETA: de costas para o gol, deita no ar, perna de impulso sobe e a outra passa por cima (tesoura)
+            const sm = v => ease(Math.min(1, Math.max(0, v))), T = u * 1.5;   // tempo em segundos; o pé acerta a bola em 0,34 s
+            const seg = (a0, a1) => sm((T - a0) / (a1 - a0));
+            if (T < 0.82) {
+              X.flip = lerp(lerp(0, 0.45, seg(0, 0.14)), 1.75, seg(0.12, 0.34)) - 0.18 * seg(0.42, 0.7);
+              X.drop = seg(0.46, 0.82);
+              lT = lerp(lerp(lerp(0.2, 0.5, seg(0, 0.12)), 2.25, seg(0.1, 0.27)), 0.45, seg(0.28, 0.42));   // perna de impulso
+              rT = lerp(lerp(lerp(0.1, -0.25, seg(0, 0.2)), 2.75, seg(0.2, 0.36)), 0.7, seg(0.5, 0.82));    // perna do chute
+              lK = lerp(-0.9 * (1 - seg(0.1, 0.27)), -0.7, seg(0.3, 0.45));
+              rK = lerp(-1.3 * seg(0, 0.2), 0, seg(0.2, 0.32)) - 0.3 * seg(0.55, 0.82);
+              X.hx = -0.35 * seg(0.3, 0.6);
+              const op = seg(0.08, 0.3);
+              X.arms = [[-0.45 * op, -1.5 * op, 0.15], [-0.45 * op, 1.5 * op, 0.15]];
+            } else if (T < 1.05) {   // deitado um instante
+              X.flip = 1.57; X.drop = 1; rT = 0.7; lT = 0.45; rK = -0.3; lK = -0.7; X.hx = -0.35;
+              X.arms = [[-0.45, -1.5, 0.15], [-0.45, 1.5, 0.15]];
             } else {                 // levanta
-              const v = sm((u - 0.68) / 0.32); X.flip = lerp(1.57, 0, v); X.drop = 1 - v;
-              rT = lerp(0.45, 0.6 * bell(v), v); lT = lerp(0.35, 1.2 * bell(v), v); rK = -0.8 * bell(v); lK = -1.4 * bell(v);
-              X.arms = [[0.6 * bell(v), -0.6, 0.4], [0.6 * bell(v), 0.6, 0.4]];
+              const v = seg(1.05, 1.5); X.flip = lerp(1.57, 0, v); X.drop = 1 - v;
+              rT = lerp(0.7, 0.6 * bell(v), v); lT = lerp(0.45, 1.2 * bell(v), v); rK = lerp(-0.3, -0.8 * bell(v), v); lK = lerp(-0.7, -1.4 * bell(v), v);
+              X.arms = [[0.6 * bell(v), -lerp(1.5, 0.6, v), 0.4], [0.6 * bell(v), lerp(1.5, 0.6, v), 0.4]];
             }
             break; }
           case 'header': { // cabeceio: arma o pescoço para trás e bate com a testa
@@ -7600,7 +7604,7 @@ FC.Avatar = (() => {
       const m3 = this.m3d ? 1 : 0;
       const sbB = this.m3d && FC.Model.has(this, 'slide') ? 0 : sb;   // com a animação de carrinho de verdade, o corpo não precisa ser deitado à mão
       this.body.position.y = damp('by', bob * (1 - m3) - sbB * 0.45 + X.by, 0.5);
-      this.body.rotation.x = damp('bx', -runAmt * (m3 ? 0.07 : 0.16) - (this.leanF || 0) + sbB * 0.95 + this.charge * 0.08 + X.bx, kB);
+      this.body.rotation.x = damp('bx', -runAmt * (m3 ? 0.12 : 0.16) - (this.leanF || 0) + sbB * 0.95 + this.charge * 0.08 + X.bx, kB);
       this.body.rotation.z = damp('bz', -turn * 0.04 * (0.3 + runAmt) - (this.leanR || 0) + X.bz, kB);
       // bicicleta: o corpo gira inteiro em volta do quadril (e deita no chão)
       if (X.flip !== null) {
@@ -8162,7 +8166,8 @@ FC.Player = (() => {
       this.onHit = null; // callback(vel, spin)
     }
     setProfile(p, teamColor) { this.avatar.build(p); this.avatar.setFirstPerson(!this.thirdPerson); this.teamColor = teamColor; }
-    clearFx() { this.hasBall = false; this.blockShoot = false; this.gkHold = false; this.diveT = 0; this.stunT = this.freezeT = this.slipT = this.boostT = this.jetT = this.magnetT = this.dashT = 0; }
+    clearFx() {
+      this.bikeT = 0; this.bikeHit = null; this._bk = 0; this.hasBall = false; this.blockShoot = false; this.gkHold = false; this.diveT = 0; this.stunT = this.freezeT = this.slipT = this.boostT = this.jetT = this.magnetT = this.dashT = 0; }
     spawn(team, map) {
       this.clearFx();
       const s = team === 0 ? -1 : 1;
@@ -8253,17 +8258,22 @@ FC.Player = (() => {
         if (this.slideT <= 0) this.slideCD = 1.1;   // carrinho tem recarga: não dá para emendar
       } else {
         const grip = this.slipT > 0 ? 0.12 : 1;
-        let accMul = hSpeed < 2 ? 1.3 : hSpeed > 6 ? 0.85 : 1;   // 1º passo rápido, topo de velocidade mais "pesado"
+        let accMul = hSpeed < 2 ? 1.55 : hSpeed > 6 ? 1.05 : 1.25;   // arranca rápido e responde na hora
         // peso: mudar de direção correndo custa mais; soltar o direcional desliza um pouco
         if (this.onGround) {
           const wl = Math.hypot(wish.x, wish.z);
-          if (wl < 0.05) accMul = 0.72;
-          else if (hSpeed > 4.2) { const cos = (wish.x * this.vel.x + wish.z * this.vel.z) / (wl * hSpeed); accMul *= cos < -0.2 ? 0.6 : cos < 0.55 ? 0.78 : 1; }
+          if (wl < 0.05) accMul = 0.85;
+          else if (hSpeed > 4.2) { const cos = (wish.x * this.vel.x + wish.z * this.vel.z) / (wl * hSpeed); accMul *= cos < -0.2 ? 0.85 : 1; }   // só a meia-volta custa um pouco
           if (this.guard) accMul = 1.6;   // na defesa o pé é leve: muda de direção rápido
         }
         if (this.missT > 0) { this.missT -= dt; accMul *= 0.3; }
         const acc = C.ACCEL * accMul * surf.grip * grip * (this.onGround ? 1 : (this.jetT > 0 ? 0.6 : 0.25)) * dt;
         if (this.slipT > 0 && this.onGround) { this.yaw += Math.sin(this.time * 9) * 1.4 * dt; }
+        // CURVA SOLTA: correndo, a direção gira em arco sem perder velocidade (antes freava e andava "em quinas")
+        if (this.onGround && !this.guard && grip === 1 && hSpeed > 2.5 && Math.hypot(wish.x, wish.z) > 0.3) {
+          const h = Math.atan2(this.vel.x, this.vel.z), d = FC.util.angDiff(h, Math.atan2(wish.x, wish.z));
+          if (Math.abs(d) < 2.2) { const nh = h + clamp(d, -10 * surf.grip * dt, 10 * surf.grip * dt); this.vel.x = Math.sin(nh) * hSpeed; this.vel.z = Math.cos(nh) * hSpeed; }
+        }
         const dvx = wish.x * target - this.vel.x, dvz = wish.z * target - this.vel.z, dl = Math.hypot(dvx, dvz);
         if (dl > 0) { const m = Math.min(dl, acc); this.vel.x += dvx / dl * m; this.vel.z += dvz / dl * m; }
         // carrinho
@@ -8403,6 +8413,7 @@ FC.Player = (() => {
       this.touchCD = Math.max(0, this.touchCD - dt); this.headCD = Math.max(0, this.headCD - dt); this.bodyCD = Math.max(0, this.bodyCD - dt);
       this.curveMode = inp.chapa ? 1 : inp.trivela ? -1 : 0;
       this.chapeuT = Math.max(0, (this.chapeuT || 0) - dt);
+      if (this.bikeHit) { this.hasBall = false; this.bikeStep(dt, ball, f); return; }
       this.passTarget = Math.max(0, (this.passTarget || 0) - dt);
 
       // PASSE EM PROFUNDIDADE (botão do meio / L / PROFUNDO): rasteiro no espaço, na frente de quem está correndo
@@ -8993,6 +9004,25 @@ FC.Player = (() => {
       const h = ball.pos.y - this.pos.y, dx = ball.pos.x - this.pos.x, dz = ball.pos.z - this.pos.z;
       return h > 1.3 && h < 2.9 && Math.hypot(dx, dz) < 2.1;   // mais baixo que isso (cintura) = voleio
     }
+    // bicicleta no ar: a bola espera o pé; no contato ela sai por cima da sua cabeça
+    bikeStep(dt, ball, f) {
+      const B = this.bikeHit; B.t -= dt;
+      if (ball.lastTouch !== B.by || ball.frozen || ball.inGoal) { this.bikeHit = null; return; }   // alguém chegou antes
+      if (FC.game) FC.game.lastLocalHit = FC.game.time;
+      const k = Math.min(1, dt / (Math.max(0, B.t) + dt));
+      ball.pos.x += (this.pos.x - ball.pos.x) * k; ball.pos.z += (this.pos.z - ball.pos.z) * k;
+      ball.pos.y += (this.pos.y + 1.75 - ball.pos.y) * k; ball.vel.set(0, 0, 0);
+      if (B.t > 0) return;
+      this.bikeHit = null;
+      const speed = 18 + B.p * 20, el = clamp(this.pitch * 0.6 + 0.02, -0.2, 0.4);
+      const v = f.clone().multiplyScalar(Math.cos(el) * speed); v.y = Math.sin(el) * speed;
+      const spin = new V3().crossVectors(new V3(0, 1, 0), f).multiplyScalar(-14);
+      FC.UI.toast('BICICLETA!', `${Math.round(speed * 3.6)} km/h`, 1600);
+      if (FC.FX) { FC.FX.burst({ x: ball.pos.x, y: ball.pos.y, z: ball.pos.z }, 30, ['#facc15', '#ffffff', '#fb923c'], 5, 1, 0.1, 0.7, 4, 1); FC.FX.ring({ x: ball.pos.x, y: ball.pos.y, z: ball.pos.z }, '#facc15', 2, 0.4, f, 0.8); }
+      FC.Audio.uh && FC.game && FC.game.world && FC.Audio.uh(FC.game.world.map.id);
+      this.applyHit(ball, v, spin, 1, false, 'shoot', 'volley');
+    }
+
     contactKick(k, ball, f, r) {
       this.flickT = 0;
       this.lastKick = { type: k.type, t: this.time, curve: k.curve };
@@ -9017,18 +9047,12 @@ FC.Player = (() => {
       // BICICLETA: bola alta (acima da cintura) bem perto -> vira de costas no ar e chuta por cima da cabeça para onde você mira
       if (k.type === 'shoot' && this.canBike(ball)) {
         if (dB > 0.7) { this.vel.x += relB.x / dB * Math.min(5, dB * 3); this.vel.z += relB.z / dB * Math.min(5, dB * 3); }   // chega na bola
-        if (this.onGround) { this.vel.y = 3.6; this.onGround = false; }
+        if (this.onGround) { this.vel.y = 4.2; this.onGround = false; }
         this.headCD = 0.8;
-        const p = Math.max(0.7, k.power), speed = 18 + p * 20;
-        const el = clamp(this.pitch * 0.6 + 0.02, -0.2, 0.4);
-        const v = f.clone().multiplyScalar(Math.cos(el) * speed); v.y = Math.sin(el) * speed;
-        const spin = new V3().crossVectors(new V3(0, 1, 0), f).multiplyScalar(-14);
-        this.avatar.play('bike', p); this.bikeT = 1.35;
-        FC.UI.toast('BICICLETA!', `${Math.round(speed * 3.6)} km/h`, 1600);
-        if (FC.FX) { FC.FX.burst({ x: ball.pos.x, y: ball.pos.y, z: ball.pos.z }, 30, ['#facc15', '#ffffff', '#fb923c'], 5, 1, 0.1, 0.7, 4, 1); FC.FX.ring({ x: ball.pos.x, y: ball.pos.y, z: ball.pos.z }, '#facc15', 2, 0.4, f, 0.8); }
-        if (FC.game && FC.game.me === this) FC.game.slowT = 0.6;   // câmera lenta (só jogando sozinho)
-        FC.Audio.uh && FC.game && FC.game.world && FC.Audio.uh(FC.game.world.map.id);
-        this.applyHit(ball, v, spin, 1, false, 'shoot', 'volley');
+        // primeiro o salto: vira de costas, deita no ar e sobe a perna; a bola só sai quando o pé chega nela
+        this.avatar.play('bike', Math.max(0.7, k.power)); this.bikeT = 1.45;
+        this.bikeHit = { t: 0.34, p: Math.max(0.7, k.power), by: ball.lastTouch };
+        if (FC.game && FC.game.me === this) FC.game.slowT = 0.75;   // câmera lenta (só jogando sozinho)
         return;
       }
       if (k.type === 'shoot' && ball.pos.y > 0.45 && (flickBall ? dB < zone : d < zone) && h > 0.25 && h < (flickBall ? 3.4 : 2.6) && (flickBall || rel.dot(f) > -0.2)) {
@@ -9208,6 +9232,15 @@ FC.Player = (() => {
           this._cy = this.yaw - dy * Math.exp(-dt * (this.fir ? 9 : 40)); }
         cam.rotation.set(this.pitch - 0.1 + (this._dc || 0) * 0.06, this._cy, 0); this.camRoll = 0;
       }
+      // BICICLETA: a câmera abre para o lado para você ver o lance, e volta sozinha
+      { const on = this.bikeT > 0.5 ? 1 : 0; this._bk = lerp(this._bk || 0, on, Math.min(1, dt * (on ? 8 : 4)));
+        if (this._bk > 0.01) {
+          const side = new V3(Math.cos(this.yaw), 0, -Math.sin(this.yaw)), fw = this.forward(new V3());
+          const at = new V3(this.pos.x, 1.35, this.pos.z), eye = at.clone().addScaledVector(side, 3.6).addScaledVector(fw, -0.6); eye.y = 1.7;
+          const q0 = cam.quaternion.clone(), p0 = cam.position.clone();
+          cam.position.copy(eye); cam.lookAt(at); const q1 = cam.quaternion.clone();
+          cam.position.copy(p0).lerp(eye, this._bk); cam.quaternion.copy(q0).slerp(q1, this._bk);
+        } }
       // FOV aumenta levemente na corrida
       const fov = 78 + Math.min(1, hs / 7.4) * 6 + (this.burstT > 0 ? 3 : 0) - (this._dc || 0) * 5;
       if (Math.abs(cam.fov - fov) > 0.05) { cam.fov = lerp(cam.fov, fov, Math.min(1, dt * 4)); cam.updateProjectionMatrix(); }
